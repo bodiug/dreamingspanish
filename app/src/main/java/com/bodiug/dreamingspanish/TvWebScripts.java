@@ -68,6 +68,10 @@ class TvWebScripts {
         return "window.__dsTvCloseOpenPopup();";
     }
 
+    String fullscreenConfirmCall() {
+        return "window.__dsTvFullscreenConfirm();";
+    }
+
     String hideVisiblePlayerControlsCall() {
         return "window.__dsTvHideVisiblePlayerControls();";
     }

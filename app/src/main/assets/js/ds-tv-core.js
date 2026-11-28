@@ -348,12 +348,32 @@
     return true;
   };
 
-  window.__dsTvHideVisiblePlayerControls = function () {
+  const playerControlsVisible = () => {
     const visible = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 20 && r.height > 20 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0'; };
-    const controls = [...document.querySelectorAll('.ds-tv-player-controls.__ds-tv-reveal,.ds-tv-player-controls.__ds-tv-selection-active,.ds-shaka-player.__ds-tv-reveal-player-controls')];
-    if (!controls.some(visible)) return false;
+    return [...document.querySelectorAll('.ds-tv-player-controls.__ds-tv-reveal,.ds-tv-player-controls.__ds-tv-selection-active,.ds-shaka-player.__ds-tv-reveal-player-controls')].some(visible);
+  };
+
+  window.__dsTvHideVisiblePlayerControls = function () {
+    if (!playerControlsVisible()) return false;
     document.querySelectorAll('.ds-tv-player-controls').forEach((el) => el.classList.remove('__ds-tv-reveal', '__ds-tv-selection-active'));
     document.querySelectorAll('.ds-shaka-player').forEach((el) => el.classList.remove('__ds-tv-reveal-player-controls'));
+    return true;
+  };
+
+  // OK while watching full screen with the controls hidden toggles play/pause, like other TV
+  // video apps, and shows the controls with Play/Pause selected. While the controls are showing,
+  // OK falls through (returns false) and activates whichever control is selected.
+  window.__dsTvFullscreenConfirm = function () {
+    if (playerControlsVisible()) return false;
+    const button = document.querySelector('.embed-responsive > .ds-tv-player-controls [data-ds-tv-player-action="play-pause"]') || document.querySelector('[data-ds-tv-player-action="play-pause"]');
+    if (!window.__dsTvSetPlayback('toggle')) return false;
+    if (button) {
+      document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected'));
+      window.__dsTvSelected = button; button.classList.add('__ds-tv-selected');
+      button.closest('.ds-tv-player-controls')?.classList.add('__ds-tv-selection-active');
+      button.focus && button.focus({ preventScroll: true });
+    }
+    if (window.__dsTvRevealPlayerControls) window.__dsTvRevealPlayerControls(button);
     return true;
   };
 
