@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private static final String PREF_WEBSITE_AUTOPLAY = "website_autoplay";
     private static final String PREF_AUTO_FULLSCREEN = "auto_fullscreen";
     private static final String PREF_LANGUAGE = "language";
+    private static final int SEEK_SECONDS = 10;
 
     private WebView webView;
     private FrameLayout root;
@@ -325,11 +326,21 @@ public class MainActivity extends Activity {
             }
         }
 
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND) {
+            int delta = keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD ? SEEK_SECONDS : -SEEK_SECONDS;
+            evaluatePageScript(tvWebScripts.seekCall(delta), value -> {
+                if (!"true".equals(value)) scrollPage(delta > 0 ? 1 : -1);
+            });
+            return true;
+        }
+
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-            navigateToElement("left");
+            if (tvFullscreenMode) seekOrNavigate(-SEEK_SECONDS, "left");
+            else navigateToElement("left");
             return true;
         } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            navigateToElement("right");
+            if (tvFullscreenMode) seekOrNavigate(SEEK_SECONDS, "right");
+            else navigateToElement("right");
             return true;
         } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             navigateToElement("up");
@@ -345,13 +356,11 @@ public class MainActivity extends Activity {
             }
             return true;
         } else if (keyCode == KeyEvent.KEYCODE_PAGE_DOWN
-                || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN
-                || keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+                || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN) {
             scrollPage(1);
             return true;
         } else if (keyCode == KeyEvent.KEYCODE_PAGE_UP
-                || keyCode == KeyEvent.KEYCODE_CHANNEL_UP
-                || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND) {
+                || keyCode == KeyEvent.KEYCODE_CHANNEL_UP) {
             scrollPage(-1);
             return true;
         }
@@ -577,6 +586,12 @@ public class MainActivity extends Activity {
                 tvWebScripts.pointerActionCall(
                         cursorView.getCursorX(), cursorView.getCursorY(),
                         webView.getWidth(), webView.getHeight(), "click"));
+    }
+
+    private void seekOrNavigate(int seconds, String direction) {
+        evaluatePageScript(tvWebScripts.fullscreenSeekCall(seconds), value -> {
+            if (!"true".equals(value)) navigateToElement(direction);
+        });
     }
 
     private void confirmInTvFullscreen() {

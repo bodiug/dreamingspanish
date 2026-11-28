@@ -68,6 +68,14 @@ class TvWebScripts {
         return "window.__dsTvCloseOpenPopup();";
     }
 
+    String seekCall(int seconds) {
+        return "window.__dsTvSeek(" + seconds + ");";
+    }
+
+    String fullscreenSeekCall(int seconds) {
+        return "window.__dsTvFullscreenSeek(" + seconds + ");";
+    }
+
     String fullscreenConfirmCall() {
         return "window.__dsTvFullscreenConfirm();";
     }

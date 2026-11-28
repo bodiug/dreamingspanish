@@ -233,7 +233,7 @@ test('Back closes the website settings menu with its own button, not the app qua
     document: { querySelectorAll: (selector) => selector.includes('.ds-video-settings-menu') ? [menu] : [] },
     KeyboardEvent: class {},
   });
-  vm.runInContext(section('  window.__dsTvCloseOpenPopup =', '  window.__dsTvHideVisiblePlayerControls ='), context);
+  vm.runInContext(section('  window.__dsTvCloseOpenPopup =', "  // YouTube's iframe reports its position"), context);
   assert.equal(context.window.__dsTvCloseOpenPopup(), true);
   assert.deepEqual(clicks, ['site-settings']);
   assert.equal(context.window.__dsTvSelected, siteSettings);
