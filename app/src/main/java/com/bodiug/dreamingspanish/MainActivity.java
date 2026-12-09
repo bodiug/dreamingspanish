@@ -441,14 +441,21 @@ public class MainActivity extends Activity {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (request != null
-                        && request.isForMainFrame()
-                        && "GET".equalsIgnoreCase(request.getMethod())
-                        && request.getUrl() != null
-                        && "app.dreaming.com".equals(request.getUrl().getHost())) {
-                    WebResourceResponse response = DesktopHtmlInterceptor.loadDesktopHtml(
-                            request.getUrl().toString(), preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true),
-                            tvWebScripts.networkPolicyScript());
+                if (request == null || !"GET".equalsIgnoreCase(request.getMethod())) {
+                    return super.shouldInterceptRequest(view, request);
+                }
+                Uri url = request.getUrl();
+                if (url != null && "https".equals(url.getScheme())
+                        && "app.dreaming.com".equals(url.getHost())
+                        && (url.getPort() == -1 || url.getPort() == 443)) {
+                    WebResourceResponse response;
+                    if (request.isForMainFrame()) {
+                        response = DesktopHtmlInterceptor.loadDesktopHtml(url.toString(),
+                                preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true));
+                    } else {
+                        response = DesktopHtmlInterceptor.loadStartupScript(
+                                url.getEncodedPath(), tvWebScripts.networkPolicyScript());
+                    }
                     if (response != null) {
                         return response;
                     }

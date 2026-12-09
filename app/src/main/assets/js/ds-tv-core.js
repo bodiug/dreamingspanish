@@ -329,6 +329,14 @@
 
   window.__dsTvSpatialNavigate = function (direction) {
     const interactive = 'a[href],button,[role="button"],[onclick],input:not([type="hidden"]),textarea,select,video,[tabindex]:not([tabindex="-1"])';
+    // After a click, MainActivity asks for the nearest popup item. If that click focused a text
+    // field (e.g. the login email), moving focus away would close the on-screen keyboard.
+    const active = document.activeElement;
+    if (direction === 'nearest' && !window.__dsTvPendingElement && active && active.matches && active.matches('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]),textarea,[contenteditable=""],[contenteditable="true"]')) {
+      document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected'));
+      window.__dsTvSelected = active;
+      return '';
+    }
     const selStyleId = 'ds-tv-selection-style';
     if (!document.getElementById(selStyleId)) { const ss = document.createElement('style'); ss.id = selStyleId; ss.textContent = '.__ds-tv-selected{outline:5px solid #00d084!important;outline-offset:5px!important;box-shadow:0 0 0 9px rgba(0,208,132,.28)!important;border-radius:10px!important;}'; document.head.appendChild(ss); }
     // Layout snapshots live for one key action only; scrolling starts a new snapshot.
@@ -359,11 +367,15 @@
     const isBlockedPlayerControl = (el) => { const label = labelOf(el); return !!(el.matches && el.matches('.shaka-skip-button,.shaka-mute-button,.shaka-current-time,.shaka-volume-bar,.shaka-seek-bar')) || /\b(next video|skip|mute|volume|share|download|comments?)\b/i.test(label); };
     const watchItems = watchRoot ? [...new Set([...watchRoot.querySelectorAll(watchSelector)].map(clickable))].filter((el) => playerControlVisible(el) && isWantedPlayerControl(el) && !isBlockedPlayerControl(el) && !el.closest('.ds-sidebar-area')).sort((a, b) => { const ar = rect(a); const br = rect(b); return ar.top - br.top || ar.left - br.left; }) : [];
     const toolbarRoot = document.querySelector('.ds-browse-toolbar');
-    const toolbarItems = toolbarRoot ? [...new Set([...toolbarRoot.querySelectorAll('button,[role="button"],a[href],input:not([type="hidden"]),[tabindex]:not([tabindex="-1"])')].map(clickable))].filter(isVisible).sort((a, b) => rect(a).left - rect(b).left) : [];
+    const browseToolbarItems = toolbarRoot ? [...new Set([...toolbarRoot.querySelectorAll('button,[role="button"],a[href],input:not([type="hidden"]),[tabindex]:not([tabindex="-1"])')].map(clickable))].filter(isVisible).sort((a, b) => rect(a).left - rect(b).left) : [];
+    // The site's top bar holds Log in / Sign up (when logged out) and the profile link.
+    const topbarRoot = document.querySelector('.ds-top-navbar');
+    const topbarItems = topbarRoot ? [...new Set([...topbarRoot.querySelectorAll('button,[role="button"],a[href]')].map(clickable))].filter((el) => isVisible(el) && !el.closest('.ds-sidebar-area') && !browseToolbarItems.includes(el)).sort((a, b) => rect(a).left - rect(b).left) : [];
+    const toolbarItems = [...browseToolbarItems, ...topbarItems];
     const menuItems = [...new Set([...menuRoot.querySelectorAll('a[href],button,[role="button"],[tabindex]:not([tabindex="-1"])')].map(clickable))].filter(isVisible).sort((a, b) => rect(a).top - rect(b).top);
     const popupRoots = [...document.querySelectorAll('.dropdown-menu.show,.ds-form-dropdown__menu.show,[role="listbox"],[role="menu"],[role="dialog"],.ds-select-menu,.ds-popover,[class*="popover"],.ds-video-settings-menu,.ds-tv-player-quality-menu.show')].filter((el) => isVisible(el) && !el.closest('.ds-sidebar-area') && !el.classList.contains('ds-browse-menu'));
     const popupRoot = popupRoots.sort((a, b) => rect(b).width * rect(b).height - rect(a).width * rect(a).height)[0];
-    const popupItems = popupRoot ? [...new Set([...popupRoot.querySelectorAll('[data-ds-tv-player-action],.dropdown-item,.ds-form-dropdown__item,.ds-video-settings-menu__option,button,a[role="button"],[role="button"],[role="option"],[role="menuitem"],a[href],label,[tabindex]:not([tabindex="-1"])')].map((el) => el.classList && el.classList.contains('dropdown-item') ? el : clickable(el)))].filter(isVisible).sort((a, b) => { const ar = rect(a); const br = rect(b); return ar.top - br.top || ar.left - br.left; }) : [];
+    const popupItems = popupRoot ? [...new Set([...popupRoot.querySelectorAll('[data-ds-tv-player-action],.dropdown-item,.ds-form-dropdown__item,.ds-video-settings-menu__option,button,a[role="button"],[role="button"],[role="option"],[role="menuitem"],a[href],label,input:not([type="hidden"]),textarea,select,[tabindex]:not([tabindex="-1"])')].map((el) => el.classList && el.classList.contains('dropdown-item') ? el : clickable(el)))].filter(isVisible).sort((a, b) => { const ar = rect(a); const br = rect(b); return ar.top - br.top || ar.left - br.left; }) : [];
     const watchMenuItem = menuItems.find((el) => el.matches && el.matches('.ds-sidebar__links-link--watch')) || menuItems.find((el) => /\bwatch\b/i.test((el.textContent || '').trim())) || menuItems[0];
     const menuStartItem = watchMenuItem || menuItems[0];
     let current = window.__dsTvSelected;
@@ -412,6 +424,8 @@
       if (next && !fullyVisible(next) && !watchItems.includes(next)) { window.__dsTvPendingElement = next; const p = center(next); window.__dsTvPreferredX = p.x; window.__dsTvPreferredY = p.y; window.__dsTvSelected = null; document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected')); next.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }); return 'SCROLLED'; }
     }
     else if (direction === 'nearest') { next = selectNearest(videoCenters.length ? videoCenters : items.map((el) => ({ el, c: center(el) })), window.__dsTvPreferredX || origin.x, window.__dsTvPreferredY || origin.y); }
+    else if (direction === 'down' && currentIsToolbar && topbarItems.includes(current) && browseToolbarItems.length) { next = selectNearest(browseToolbarItems.map((el) => ({ el, c: center(el) })), origin.x, rect(browseToolbarItems[0]).top); }
+    else if (direction === 'up' && currentIsToolbar && !topbarItems.includes(current) && topbarItems.length) { next = selectNearest(topbarItems.map((el) => ({ el, c: center(el) })), origin.x, 0); }
     else if (direction === 'down' && currentIsToolbar) { next = selectNearest(videoCenters, window.__dsTvPreferredX || origin.x, innerHeight / 2); }
     else if ((direction === 'up' || direction === 'down') && currentIsVideo) {
       const sign = direction === 'down' ? 1 : -1;
@@ -424,7 +438,7 @@
         next = selectNearest(rowItems, window.__dsTvPreferredX || origin.x, targetRow);
         if (next && !fullyVisible(next)) { const nr = rect(next); const cr = rect(current); window.__dsTvPendingElement = next; window.__dsTvPreferredX = center(next).x; window.__dsTvPreferredY = origin.y; window.__dsTvSelected = null; document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected')); window.scrollBy({ top: nr.top - cr.top, left: 0, behavior: 'auto' }); return 'SCROLLED'; }
       }
-      if (!next && direction === 'up' && toolbarCenters.length) { next = selectNearest(toolbarCenters, window.__dsTvPreferredX || origin.x, 0); }
+      if (!next && direction === 'up' && toolbarCenters.length) { const browseCenters = toolbarCenters.filter((item) => browseToolbarItems.includes(item.el)); next = selectNearest(browseCenters.length ? browseCenters : toolbarCenters, window.__dsTvPreferredX || origin.x, 0); }
       if (!next) { const rowStep = Math.max(240, Math.min(330, Math.abs((rows[1] || origin.y + 272) - rows[0]) || 272)); window.__dsTvPreferredX = origin.x; window.__dsTvPreferredY = origin.y; window.__dsTvSelected = null; document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected')); window.scrollBy({ top: sign * rowStep, left: 0, behavior: 'auto' }); return 'SCROLLED'; }
     } else {
       const candidates = items.filter((el) => el !== current).map((el) => ({ el, c: center(el) })).filter((item) => { const dx = item.c.x - origin.x; const dy = item.c.y - origin.y; return direction === 'left' ? dx < -10 : direction === 'right' ? dx > 10 : direction === 'up' ? dy < -10 : dy > 10; });

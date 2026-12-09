@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +22,19 @@ final class DesktopHtmlInterceptor {
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
                     + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 DreamingSpanishTV/1.0";
     private static final int DESKTOP_VIEWPORT_WIDTH = 1280;
+    private static final String SETUP_AUTOPLAY_ON = "/_dreamingspanish_tv/setup-on.js";
+    private static final String SETUP_AUTOPLAY_OFF = "/_dreamingspanish_tv/setup-off.js";
+    private static final String BOOTSTRAP_PREFIX = "/_dreamingspanish_tv/bootstrap";
+    private static final String WEBSITE_MODULE_PATH = "/assets/[A-Za-z0-9_.-]+\\.js";
+    private static final Pattern MODULE_PATH = Pattern.compile(WEBSITE_MODULE_PATH);
+    private static final Pattern MODULE_TAG = Pattern.compile(
+            "<script\\b(?=[^>]*\\stype=\"module\")(?![^>]*\\sintegrity\\s*=)"
+                    + "[^>]*\\ssrc=\"(" + WEBSITE_MODULE_PATH + ")\"[^>]*>\\s*</script>");
 
     private DesktopHtmlInterceptor() {
     }
 
-    static WebResourceResponse loadDesktopHtml(String url, boolean autoplayEnabled, String networkPolicyScript) {
+    static WebResourceResponse loadDesktopHtml(String url, boolean autoplayEnabled) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -51,7 +60,7 @@ final class DesktopHtmlInterceptor {
             try (InputStream responseStream = stream) {
                 html = new String(readFully(responseStream), StandardCharsets.UTF_8);
             }
-            String patchedHtml = patchInitialHtml(html, autoplayEnabled, networkPolicyScript);
+            String patchedHtml = patchInitialHtml(html, autoplayEnabled);
             return new WebResourceResponse(
                     "text/html",
                     "UTF-8",
@@ -68,13 +77,15 @@ final class DesktopHtmlInterceptor {
         }
     }
 
-    private static String patchInitialHtml(String html, boolean autoplayEnabled, String networkPolicyScript) {
-        html = patchWebsiteBootstrap(html);
-        String autoplay = "<script>try{localStorage."
-                + (autoplayEnabled ? "removeItem('autoplay')" : "setItem('autoplay','false')")
-                + ";}catch(e){}</script>";
-        html = html.replaceFirst("<head>", Matcher.quoteReplacement(
-                "<head><script>" + networkPolicyScript + "</script>" + autoplay));
+    private static String patchInitialHtml(String html, boolean autoplayEnabled) {
+        // The site's Content Security Policy permits external scripts and blocks inline scripts.
+        Matcher module = MODULE_TAG.matcher(html);
+        if (module.find()) {
+            int entryStart = module.start(1);
+            html = html.substring(0, entryStart) + BOOTSTRAP_PREFIX + html.substring(entryStart);
+        }
+        String setupPath = autoplayEnabled ? SETUP_AUTOPLAY_ON : SETUP_AUTOPLAY_OFF;
+        html = html.replaceFirst("<head>", "<head><script src=\"" + setupPath + "\"></script>");
         String viewport = "<meta name=\"viewport\" content=\"width=" + DESKTOP_VIEWPORT_WIDTH
                 + ", initial-scale=1, maximum-scale=1, user-scalable=no\">";
         if (html.contains("name=\"viewport\"")) {
@@ -83,15 +94,33 @@ final class DesktopHtmlInterceptor {
         return html.replaceFirst("<head>", "<head>" + viewport);
     }
 
-    private static String patchWebsiteBootstrap(String html) {
-        // Clear only persisted video queries before React hydrates its offline cache.
-        Pattern module = Pattern.compile("<script\\b(?=[^>]*type=\"module\")[^>]*src=\"(/assets/[A-Za-z0-9_.-]+\\.js)\"[^>]*>\\s*</script>");
-        Matcher match = module.matcher(html);
-        if (!match.find()) {
-            return html;
+    static WebResourceResponse loadStartupScript(String path, String networkPolicyScript) {
+        if (path == null) {
+            return null;
         }
-        String bootstrap = "<script type=\"module\">"
-                + "await new Promise(resolve=>{"
+        String script;
+        if (SETUP_AUTOPLAY_ON.equals(path) || SETUP_AUTOPLAY_OFF.equals(path)) {
+            String autoplay = SETUP_AUTOPLAY_ON.equals(path)
+                    ? "removeItem('autoplay')" : "setItem('autoplay','false')";
+            script = networkPolicyScript + "\ntry{localStorage." + autoplay + ";}catch(e){}";
+        } else if (path.startsWith(BOOTSTRAP_PREFIX)) {
+            String modulePath = path.substring(BOOTSTRAP_PREFIX.length());
+            if (!MODULE_PATH.matcher(modulePath).matches()) {
+                return null;
+            }
+            script = websiteBootstrap(modulePath);
+        } else {
+            return null;
+        }
+        return new WebResourceResponse(
+                "application/javascript", "UTF-8", 200, "OK",
+                Collections.singletonMap("Cache-Control", "no-store"),
+                new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static String websiteBootstrap(String modulePath) {
+        // Clear only persisted video queries before React hydrates its offline cache.
+        return "await new Promise(resolve=>{"
                 + "try{const request=indexedDB.open('react_query_offline_db');"
                 + "request.onupgradeneeded=()=>{request.transaction.abort();resolve();};"
                 + "request.onerror=()=>resolve();"
@@ -108,19 +137,19 @@ final class DesktopHtmlInterceptor {
                 + "return key!=='videosState'&&key!=='videoState';});row.update(value);}"
                 + "row.continue();};}catch(e){db.close();resolve();}};"
                 + "}catch(e){resolve();}});"
-                + "await import('" + match.group(1) + "');</script>";
-        return match.replaceFirst(Matcher.quoteReplacement(bootstrap));
+                + "await import('" + modulePath + "');";
     }
 
     private static Map<String, String> responseHeaders(HttpURLConnection connection) {
         Map<String, String> headers = new HashMap<>();
         for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-            if (entry.getKey() != null && entry.getValue() != null && !entry.getValue().isEmpty()) {
-                headers.put(entry.getKey(), entry.getValue().get(0));
+            String name = entry.getKey();
+            if (name != null && !name.equalsIgnoreCase("Content-Encoding")
+                    && !name.equalsIgnoreCase("Content-Length")
+                    && entry.getValue() != null && !entry.getValue().isEmpty()) {
+                headers.put(name, entry.getValue().get(0));
             }
         }
-        headers.remove("Content-Encoding");
-        headers.remove("Content-Length");
         return headers;
     }
 
