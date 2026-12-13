@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.6
+
+### Improved
+
+- Report the Chrome version of the installed Android System WebView instead of a fixed, outdated Chrome 120 user agent.
+
 ## v1.0.5
 
 ### Fixed
