@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private boolean mouseMode;
     private boolean autoplayEnabled = true;
     private boolean autoFullscreenEnabled = true;
+    private volatile String desktopUserAgent;
     private boolean backLongPressTriggered;
     private boolean tvFullscreenMode;
     private final AutoFullscreenRequest autoFullscreenRequest = new AutoFullscreenRequest();
@@ -413,7 +414,8 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         webView.setInitialScale(100);
         settings.setTextZoom(100);
-        settings.setUserAgentString(DesktopHtmlInterceptor.DESKTOP_USER_AGENT);
+        desktopUserAgent = DesktopUserAgent.fromWebViewUserAgent(WebSettings.getDefaultUserAgent(this));
+        settings.setUserAgentString(desktopUserAgent);
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -447,7 +449,8 @@ public class MainActivity extends Activity {
                         && request.getUrl() != null
                         && "app.dreaming.com".equals(request.getUrl().getHost())) {
                     WebResourceResponse response = DesktopHtmlInterceptor.loadDesktopHtml(
-                            request.getUrl().toString(), preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true),
+                            request.getUrl().toString(), desktopUserAgent,
+                            preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true),
                             tvWebScripts.networkPolicyScript());
                     if (response != null) {
                         return response;

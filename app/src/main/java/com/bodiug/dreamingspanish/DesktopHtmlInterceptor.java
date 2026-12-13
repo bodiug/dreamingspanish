@@ -17,15 +17,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class DesktopHtmlInterceptor {
-    static final String DESKTOP_USER_AGENT =
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 DreamingSpanishTV/1.0";
     private static final int DESKTOP_VIEWPORT_WIDTH = 1280;
 
     private DesktopHtmlInterceptor() {
     }
 
-    static WebResourceResponse loadDesktopHtml(String url, boolean autoplayEnabled, String networkPolicyScript) {
+    static WebResourceResponse loadDesktopHtml(String url, String userAgent, boolean autoplayEnabled, String networkPolicyScript) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -34,7 +31,7 @@ final class DesktopHtmlInterceptor {
             connection.setRequestProperty("Cache-Control", "no-cache");
             connection.setConnectTimeout(8000);
             connection.setReadTimeout(12000);
-            connection.setRequestProperty("User-Agent", DESKTOP_USER_AGENT);
+            connection.setRequestProperty("User-Agent", userAgent);
             connection.setRequestProperty("Accept", "text/html,application/xhtml+xml");
             connection.setRequestProperty("Accept-Encoding", "identity");
             String cookies = CookieManager.getInstance().getCookie("https://app.dreaming.com");
