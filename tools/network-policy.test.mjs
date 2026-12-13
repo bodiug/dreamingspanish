@@ -37,3 +37,33 @@ test('data stays fresh while assets can use HTTP caching', () => {
   xhr.send();
   assert.equal(calls.length, count);
 });
+
+test('video details prefer hosted sources over YouTube embeds', async () => {
+  const bodies = new Map([
+    ['both', { video: { _id: 'a', sources: { youtube: 'yt', bunny: 'https://app.dreaming.com/api/bunny/x', cloudflare: 'cf' } } }],
+    ['youtube-only', { video: { _id: 'b', sources: { youtube: 'yt' } } }],
+  ]);
+  const context = vm.createContext({
+    URL, Response, Promise, JSON,
+    XMLHttpRequest: class { open() {} send() {} setRequestHeader() {} },
+    location: { href: 'https://app.dreaming.com/spanish/watch?id=a', origin: 'https://app.dreaming.com' },
+    window: {
+      fetch: async (input) => {
+        const id = new URL(input, 'https://app.dreaming.com').searchParams.get('id');
+        if (id === 'error') return new Response('{}', { status: 500 });
+        if (id === 'text') return new Response('not json', { status: 200 });
+        return new Response(JSON.stringify(bodies.get(id) ?? { videos: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      },
+    },
+  });
+  vm.runInContext(readFileSync(new URL('../app/src/main/assets/js/ds-tv-network.js', import.meta.url), 'utf8'), context);
+  const fetch = context.window.fetch;
+  const both = await (await fetch('/api/video?id=both')).json();
+  assert.deepEqual(Object.keys(both.video.sources), ['bunny', 'cloudflare']);
+  const youtubeOnly = await (await fetch('/api/video?id=youtube-only')).json();
+  assert.equal(youtubeOnly.video.sources.youtube, 'yt');
+  assert.equal((await fetch('/api/video?id=error')).status, 500);
+  assert.equal(await (await fetch('/api/video?id=text')).text(), 'not json');
+  const other = await (await fetch('/api/videos?id=both')).json();
+  assert.deepEqual(other.video.sources.youtube, 'yt');
+});
