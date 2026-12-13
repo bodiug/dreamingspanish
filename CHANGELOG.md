@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.5
+
+### Fixed
+
+- Start videos directly in the website's own player when available, instead of a YouTube embed that could stall for up to 20 seconds or fail during playback and restart the video from the beginning.
+
 ## v1.0.4
 
 ### Fixed
