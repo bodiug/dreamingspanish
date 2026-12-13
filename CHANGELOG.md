@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.0.4
+
+### Fixed
+
+- Fix a blank white screen on startup after the website started enforcing a Content Security Policy that blocked the app's injected scripts.
+
 ## v1.0.3
 
 ### Fixed
