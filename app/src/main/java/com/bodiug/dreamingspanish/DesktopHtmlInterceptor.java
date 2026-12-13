@@ -121,6 +121,13 @@ final class DesktopHtmlInterceptor {
         }
         headers.remove("Content-Encoding");
         headers.remove("Content-Length");
+        headers.remove("content-encoding");
+        headers.remove("content-length");
+        for (Map.Entry<String, String> entry : headers.entrySet()) {
+            if ("content-security-policy".equalsIgnoreCase(entry.getKey())) {
+                entry.setValue(ContentSecurityPolicy.allowInlineScripts(entry.getValue()));
+            }
+        }
         return headers;
     }
 
