@@ -5,6 +5,7 @@
 ### Fixed
 
 - Close the website's video settings menu (quality, playback speed, subtitles) with Back instead of leaving it open.
+- Apply a quality chosen in the app's quality menu without showing the website's settings menu, and close that menu again instead of leaving it open.
 
 ### Improved
 

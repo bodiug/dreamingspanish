@@ -114,10 +114,15 @@ function qualityFixture() {
   const timers = new Map();
   const location = { href: 'https://app.dreaming.com/spanish/watch?id=first' };
   const items = [];
+  const options = {};
+  const classes = new Set();
+  const settingsClicks = [];
+  let menuOpen = false;
   let scans = 0;
   let timerId = 0;
+  const settings = { click() { settingsClicks.push(menuOpen); menuOpen = !menuOpen; } };
   const player = {
-    querySelector: () => null,
+    querySelector: (selector) => selector === '.shaka-video-settings-button' ? settings : null,
     querySelectorAll(selector) {
       assert(!selector.endsWith(',button'));
       scans++;
@@ -126,18 +131,29 @@ function qualityFixture() {
   };
   const context = vm.createContext({
     window: { __dsTvVisible: () => true }, location,
-    document: { querySelector: () => player, contains: (el) => el === player },
+    getComputedStyle: () => ({ visibility: 'visible' }),
+    document: {
+      documentElement: { classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) } },
+      contains: (el) => el === player,
+      querySelector(selector) {
+        if (selector === '.ds-shaka-player') return player;
+        if (selector === '.ds-video-settings-menu') return menuOpen ? {} : null;
+        const match = /quality-option-(\w+)/.exec(selector);
+        return match && menuOpen ? options[match[1]] ?? null : null;
+      },
+    },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; },
     clearTimeout(id) { timers.delete(id); },
   });
-  vm.runInContext(section('  window.__dsTvShakaQuality =', '  window.__dsTvPlayerAction ='), context);
+  vm.runInContext(section('  window.__dsTvShakaQuality =', '  // Hide qualities the playing source does not offer'), context);
   return {
-    location, items, window: context.window,
+    location, items, options, classes, settingsClicks, window: context.window,
+    get menuOpen() { return menuOpen; },
     get scans() { return scans; },
     flush() {
       let count = 0;
       while (timers.size) {
-        assert(++count < 30, 'quality retries must terminate');
+        assert(++count < 40, 'quality retries must terminate');
         const [id, callback] = timers.entries().next().value;
         timers.delete(id);
         callback();
@@ -146,10 +162,24 @@ function qualityFixture() {
   };
 }
 
+test('Shaka quality uses the website option invisibly and closes the website menu again', () => {
+  const f = qualityFixture();
+  const picked = [];
+  f.options['720'] = { click: () => picked.push('720') };
+  f.window.__dsTvShakaQuality('hd720');
+  assert(f.classes.has('__ds-tv-hide-site-settings'), 'the website menu is hidden while the app operates it');
+  f.flush();
+  assert.deepEqual(picked, ['720']);
+  assert.equal(f.menuOpen, false);
+  assert.deepEqual(f.settingsClicks, [false, true], 'opened once and closed once');
+  assert.equal(f.classes.has('__ds-tv-hide-site-settings'), false);
+  assert.equal(f.scans, 0);
+});
+
 test('missing Shaka quality stops after a bounded number of native-menu attempts', () => {
   const f = qualityFixture();
   let clicks = 0;
-  f.items.push({ innerText: 'Quality', getAttribute: () => '', click: () => clicks++ });
+  f.items.push({ innerText: 'Quality', getAttribute: () => '', getClientRects: () => [1], click: () => clicks++ });
   f.window.__dsTvShakaQuality('hd1080');
   f.flush();
   assert.equal(f.scans, 12);
@@ -159,7 +189,7 @@ test('missing Shaka quality stops after a bounded number of native-menu attempts
 test('Shaka quality selects an available option and stops', () => {
   const f = qualityFixture();
   let clicks = 0;
-  f.items.push({ innerText: '1080p', getAttribute: () => '', click: () => clicks++ });
+  f.items.push({ innerText: '1080p', getAttribute: () => '', getClientRects: () => [1], click: () => clicks++ });
   f.window.__dsTvShakaQuality('hd1080');
   f.flush();
   assert.equal(clicks, 1);

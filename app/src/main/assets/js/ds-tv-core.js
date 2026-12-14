@@ -19,6 +19,7 @@
     + '.ds-watch-page .ds-tv-player-controls.__ds-tv-reveal,.ds-watch-page .ds-tv-player-controls.__ds-tv-selection-active{opacity:1!important;}'
     + '.ds-watch-page .ds-tv-player-controls button,.ds-watch-page .ds-tv-player-quality-menu button{appearance:none!important;border:0!important;border-radius:6px!important;background:rgba(12,16,22,.92)!important;color:white!important;font:600 14px system-ui,sans-serif!important;min-width:44px!important;height:36px!important;padding:0 12px!important;}'
     + '.ds-watch-page .ds-tv-player-quality-menu{position:absolute!important;right:16px!important;top:60px!important;z-index:2147483003!important;display:none!important;grid-template-columns:1fr!important;gap:6px!important;background:rgba(12,16,22,.96)!important;padding:8px!important;border-radius:8px!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;}'
+    + 'html.__ds-tv-hide-site-settings .ds-video-settings-menu{opacity:0!important;pointer-events:none!important;}'
     + '.ds-watch-page .ds-tv-player-quality-menu.show{display:grid!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important;}'
     + '.ds-watch-page .ds-tv-player-quality-menu button.__ds-tv-quality-active{background:#00d084!important;color:#07110c!important;}'
     + 'html.__ds-tv-fullscreen,html.__ds-tv-fullscreen body{overflow:hidden!important;background:#000!important;}'
@@ -44,23 +45,40 @@
     clearTimeout(window.__dsTvShakaQualityTimer);
     const player = document.querySelector('.ds-shaka-player'); if (!player) return false;
     const page = location.href;
+    const root = document.documentElement;
     let attempts = 0;
     let openedQuality = false;
     const label = { default: 'auto', hd1080: '1080', hd720: '720', large: '480', medium: '360', small: '240' }[value || 'default'] || 'auto';
+    const settings = player.querySelector('.shaka-video-settings-button');
+    const menuOpen = () => !!document.querySelector('.ds-video-settings-menu');
+    const wasOpen = menuOpen();
+    // The website applies a quality from its own settings menu, which stays open after a choice:
+    // operate that menu invisibly and close it again, so only the app's own menu is seen.
+    root.classList.add('__ds-tv-hide-site-settings');
     window.__dsTvRevealPlayerControls && window.__dsTvRevealPlayerControls(player);
+    // A quality change re-renders the menu, which ignores a close in the same moment: retry briefly.
+    const finish = (tries = 0) => {
+      window.__dsTvShakaQualityTimer = setTimeout(() => {
+        if (!wasOpen && menuOpen() && tries < 4) { settings?.click(); finish(tries + 1); return; }
+        root.classList.remove('__ds-tv-hide-site-settings');
+      }, 150);
+    };
     const clickMatch = () => {
-      if (location.href !== page || !document.contains(player) || document.querySelector('.ds-shaka-player') !== player) return false;
+      if (location.href !== page || !document.contains(player) || document.querySelector('.ds-shaka-player') !== player) { finish(); return false; }
       attempts++;
-      const items = [...player.querySelectorAll('.ds-video-settings-menu__option,.shaka-settings-menu button,.shaka-overflow-menu button')].filter(window.__dsTvVisible);
+      const option = document.querySelector(`.ds-video-settings-menu [data-testid="quality-option-${label}"]`);
+      if (option) { option.click(); finish(); return true; }
+      const rendered = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const items = [...player.querySelectorAll('.ds-video-settings-menu__option,.shaka-settings-menu button,.shaka-overflow-menu button')].filter(rendered);
       const text = (el) => ((el.getAttribute('aria-label') || el.title || el.innerText || el.textContent || '') + '').toLowerCase();
-      const direct = items.find((el) => label === 'auto' ? /^\s*auto\b/.test(text(el)) || /\bauto\b/.test(text(el)) : (text(el).includes(label) && /p?\b/.test(text(el))));
-      if (direct) { direct.click(); return true; }
+      const direct = items.find((el) => label === 'auto' ? /\bauto\b/.test(text(el)) : text(el).includes(label));
+      if (direct) { direct.click(); finish(); return true; }
       const quality = items.find((el) => /quality|resolution/.test(text(el)));
       if (quality && !openedQuality) { quality.click(); openedQuality = true; }
-      if (attempts < 12) window.__dsTvShakaQualityTimer = setTimeout(clickMatch, 140);
+      if (attempts < 12) window.__dsTvShakaQualityTimer = setTimeout(clickMatch, 140); else finish();
       return false;
     };
-    player.querySelector('.shaka-video-settings-button')?.click();
+    if (!wasOpen) settings?.click();
     window.__dsTvShakaQualityTimer = setTimeout(clickMatch, 160);
     return true;
   };
