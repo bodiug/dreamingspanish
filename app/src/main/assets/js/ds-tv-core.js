@@ -65,13 +65,25 @@
     return true;
   };
 
+  // Hide qualities the playing source does not offer; YouTube and unknown sources keep all options.
+  window.__dsTvFilterQualityOptions = (menu, player) => {
+    const heights = { hd1080: 1080, hd720: 720, large: 480, medium: 360, small: 240 };
+    const available = player?.classList?.contains('ds-shaka-player')
+      ? (window.__dsTvVideoHeights || {})[new URLSearchParams(location.search).get('id')] : null;
+    menu.querySelectorAll('button[data-ds-tv-player-value]').forEach((b) => {
+      const height = heights[b.dataset.dsTvPlayerValue];
+      const hide = !!(available && height && !available.includes(height));
+      if (hide) b.style.setProperty('display', 'none', 'important'); else b.style.removeProperty('display');
+    });
+  };
+
   window.__dsTvPlayerAction = (action, value, source) => {
     const sourceHost = source && source.closest && source.closest('.embed-responsive');
     const sourcePlayer = (sourceHost && sourceHost.querySelector('.ds-shaka-player,.ds-youtube-player')) || (source && source.closest && source.closest('.ds-shaka-player,.ds-youtube-player'));
     const player = sourcePlayer || document.querySelector('.ds-shaka-player,.ds-youtube-player');
     const host = (player && player.closest && player.closest('.embed-responsive')) || player;
     if (action === 'fullscreen') return true;
-    if (action === 'quality') { const menu = host?.querySelector(':scope > .ds-tv-player-quality-menu'); if (menu) { const open = menu.classList.toggle('show'); const controls = host.querySelector(':scope > .ds-tv-player-controls'); if (open && window.__dsTvRevealPlayerControls) { window.__dsTvRevealPlayerControls(menu); } else if (!open) { controls?.classList.remove('__ds-tv-reveal'); } return true; } return false; }
+    if (action === 'quality') { const menu = host?.querySelector(':scope > .ds-tv-player-quality-menu'); if (menu) { if (!menu.classList.contains('show')) window.__dsTvFilterQualityOptions(menu, player); const open = menu.classList.toggle('show'); const controls = host.querySelector(':scope > .ds-tv-player-controls'); if (open && window.__dsTvRevealPlayerControls) { window.__dsTvRevealPlayerControls(menu); } else if (!open) { controls?.classList.remove('__ds-tv-reveal'); } return true; } return false; }
     if (action === 'set-quality') { document.querySelectorAll('.ds-tv-player-quality-menu button').forEach((b) => b.classList.toggle('__ds-tv-quality-active', b.dataset.dsTvPlayerValue === (value || 'default'))); const menu = source?.closest?.('.ds-tv-player-quality-menu') || host?.querySelector(':scope > .ds-tv-player-quality-menu'); const targetHost = menu?.closest('.embed-responsive') || host; const targetPlayer = targetHost?.querySelector('.ds-shaka-player,.ds-youtube-player') || player; const controls = targetHost?.querySelector(':scope > .ds-tv-player-controls'); menu?.classList.remove('show'); setTimeout(() => controls?.classList.remove('__ds-tv-reveal'), 450); if (targetPlayer?.classList.contains('ds-youtube-player')) return !!((window.__dsTvYoutubeCommand && window.__dsTvYoutubeCommand('setPlaybackQuality', [value || 'default'])) | (window.__dsTvYoutubeCommand && window.__dsTvYoutubeCommand('setPlaybackQualityRange', [value || 'default']))); return window.__dsTvShakaQuality && window.__dsTvShakaQuality(value || 'default'); }
     if (action === 'pause') { const v = player?.querySelector('video') || document.querySelector('video'); if (v) { v.pause && v.pause(); return true; } window.__dsTvYoutubePaused = true; return window.__dsTvYoutubeCommand && window.__dsTvYoutubeCommand('pauseVideo', []); }
     if (action === 'play') { const v = player?.querySelector('video') || document.querySelector('video'); if (v) { v.play && v.play(); return true; } window.__dsTvYoutubePaused = false; return window.__dsTvYoutubeCommand && window.__dsTvYoutubeCommand('playVideo', []); }

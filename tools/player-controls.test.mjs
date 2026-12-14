@@ -208,3 +208,32 @@ test('Back closes the website settings menu with its own button, not the app qua
   assert.deepEqual(clicks, ['site-settings']);
   assert.equal(context.window.__dsTvSelected, siteSettings);
 });
+
+test('the app quality menu lists only qualities the playing source offers', () => {
+  const option = (value) => {
+    const style = { display: '', setProperty(name, v) { this[name] = v; }, removeProperty(name) { this[name] = ''; } };
+    return { dataset: { dsTvPlayerValue: value }, style };
+  };
+  const options = ['default', 'hd1080', 'hd720', 'large', 'medium', 'small'].map(option);
+  const menu = { querySelectorAll: () => options };
+  const shaka = { classList: { contains: (name) => name === 'ds-shaka-player' } };
+  const youtube = { classList: { contains: (name) => name === 'ds-youtube-player' } };
+  const context = vm.createContext({
+    URLSearchParams,
+    location: { search: '?id=v1' },
+    window: { __dsTvVideoHeights: { v1: [720, 480, 360, 240] } },
+  });
+  vm.runInContext(section('  window.__dsTvFilterQualityOptions =', '  window.__dsTvPlayerAction ='), context);
+  const hidden = () => options.filter((o) => o.style.display === 'none').map((o) => o.dataset.dsTvPlayerValue);
+  context.window.__dsTvFilterQualityOptions(menu, shaka);
+  assert.deepEqual(hidden(), ['hd1080']);
+  context.window.__dsTvVideoHeights.v1 = [1080, 720, 480, 360, 240];
+  context.window.__dsTvFilterQualityOptions(menu, shaka);
+  assert.deepEqual(hidden(), []);
+  context.window.__dsTvVideoHeights.v1 = [720];
+  context.window.__dsTvFilterQualityOptions(menu, youtube);
+  assert.deepEqual(hidden(), [], 'YouTube keeps every option');
+  context.location.search = '?id=unknown';
+  context.window.__dsTvFilterQualityOptions(menu, shaka);
+  assert.deepEqual(hidden(), [], 'unknown sources keep every option');
+});

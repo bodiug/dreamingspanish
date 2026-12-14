@@ -67,3 +67,29 @@ test('video details prefer hosted sources over YouTube embeds', async () => {
   const other = await (await fetch('/api/videos?id=both')).json();
   assert.deepEqual(other.video.sources.youtube, 'yt');
 });
+
+test('HLS master playlists record the available heights for the current video', async () => {
+  const playlists = {
+    'https://cdn.example/bunny/playlist.m3u8': '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=720x360\n360p/video.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=2,RESOLUTION=2160x1080\n1080p/video.m3u8\n',
+    'https://cdn.example/cf/manifest/video.m3u8': '#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=1440x720\na.m3u8\n#EXT-X-STREAM-INF:RESOLUTION=480x240\nb.m3u8\n',
+    'https://cdn.example/bunny/1080p/video.m3u8': '#EXTM3U\n#EXTINF:4,\nvideo0.ts\n',
+  };
+  const context = vm.createContext({
+    URL, URLSearchParams, Response, Promise, JSON, Set, Number,
+    XMLHttpRequest: class { open() {} send() {} setRequestHeader() {} },
+    location: { href: 'https://app.dreaming.com/spanish/watch?id=v1', origin: 'https://app.dreaming.com', search: '?id=v1' },
+    window: { fetch: async (input) => new Response(playlists[input] ?? '', { status: 200 }) },
+  });
+  vm.runInContext(readFileSync(new URL('../app/src/main/assets/js/ds-tv-network.js', import.meta.url), 'utf8'), context);
+  const { window } = context;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal((await window.fetch('https://cdn.example/bunny/playlist.m3u8')).status, 200);
+  await settle();
+  assert.deepEqual([...window.__dsTvVideoHeights.v1], [1080, 360]);
+  await window.fetch('https://cdn.example/bunny/1080p/video.m3u8');
+  await settle();
+  assert.deepEqual([...window.__dsTvVideoHeights.v1], [1080, 360], 'media playlists do not overwrite the master');
+  await window.fetch('https://cdn.example/cf/manifest/video.m3u8');
+  await settle();
+  assert.deepEqual([...window.__dsTvVideoHeights.v1], [720, 240], 'a fallback source replaces the heights');
+});

@@ -6,6 +6,10 @@
 
 - Close the website's video settings menu (quality, playback speed, subtitles) with Back instead of leaving it open.
 
+### Improved
+
+- Show only the qualities the playing video source offers in the app's quality menu, for example no 1080p when the website has switched to a 720p fallback source.
+
 ## v1.0.6
 
 ### Improved
