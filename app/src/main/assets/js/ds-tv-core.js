@@ -304,7 +304,7 @@
       }
       return true;
     }
-    const toggle = popup.closest('.dropdown,.ds-form-dropdown')?.querySelector('button,.dropdown-toggle,[role="button"]') || popup.closest('.ds-shaka-player,.ds-youtube-player')?.querySelector('[data-ds-tv-player-action="quality"]') || popup.closest('.ds-shaka-player')?.querySelector('.shaka-video-settings-button');
+    const toggle = popup.closest('.dropdown,.ds-form-dropdown')?.querySelector('button,.dropdown-toggle,[role="button"]') || popup.closest('.ds-shaka-player')?.querySelector('.shaka-video-settings-button') || popup.closest('.ds-shaka-player,.ds-youtube-player')?.querySelector('[data-ds-tv-player-action="quality"]');
     document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected'));
     window.__dsTvSelected = toggle || null;
     if (toggle) {

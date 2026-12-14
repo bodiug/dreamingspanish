@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Close the website's video settings menu (quality, playback speed, subtitles) with Back instead of leaving it open.
+
 ## v1.0.6
 
 ### Improved

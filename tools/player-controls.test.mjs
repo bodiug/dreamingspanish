@@ -177,3 +177,34 @@ test('Shaka quality abandons a previous page and superseded requests', () => {
   f.flush();
   assert.equal(f.scans, 12);
 });
+
+test('Back closes the website settings menu with its own button, not the app quality button', () => {
+  const clicks = [];
+  const button = (name) => ({
+    name, classList: { add() {}, remove() {} },
+    click: () => clicks.push(name),
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 40, height: 40 }),
+  });
+  const appQuality = button('app-quality');
+  const siteSettings = button('site-settings');
+  const player = {
+    querySelector: (selector) => selector === '.shaka-video-settings-button' ? siteSettings
+      : selector === '[data-ds-tv-player-action="quality"]' ? appQuality : null,
+  };
+  const menu = {
+    classList: { contains: () => false },
+    closest: (selector) => selector.includes('.ds-shaka-player') ? player : null,
+    getBoundingClientRect: () => ({ left: 100, top: 100, right: 400, bottom: 400, width: 300, height: 300 }),
+  };
+  const context = vm.createContext({
+    innerWidth: 1280, innerHeight: 720,
+    window: {},
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+    document: { querySelectorAll: (selector) => selector.includes('.ds-video-settings-menu') ? [menu] : [] },
+    KeyboardEvent: class {},
+  });
+  vm.runInContext(section('  window.__dsTvCloseOpenPopup =', '  window.__dsTvHideVisiblePlayerControls ='), context);
+  assert.equal(context.window.__dsTvCloseOpenPopup(), true);
+  assert.deepEqual(clicks, ['site-settings']);
+  assert.equal(context.window.__dsTvSelected, siteSettings);
+});
