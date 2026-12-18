@@ -39,11 +39,13 @@ not grant rights to Dreaming Spanish's content, branding, or service.
 - Watch-page cleanup that focuses on the video and description.
 - Support for both Dreaming Spanish/Shaka videos and embedded YouTube videos. When a video has its own hosted source, the app uses it instead of the YouTube embed, which stalls or restarts in the Android TV WebView.
 - A quality menu that lists only the qualities the playing source offers.
-- TV fullscreen mode for video playback.
+- TV fullscreen mode for video playback, with OK to pause or resume and 10-second skips with the remote.
+- Cancel the next-video countdown with OK or Back.
 - Website autoplay toggle.
 - Auto fullscreen toggle.
 - Page refresh and session reset from the in-app settings menu.
 - Light or dark theme from the website's own setting, or the system theme by default.
+- Less processor work on TV hardware: the website's data cache is not copied to other tabs (the app has none), and the 3 MB video catalogue is not saved in the website's local database.
 
 ## Remote Control
 
@@ -54,12 +56,20 @@ Default navigation mode is selection-based:
 - In the Duration and Difficulty filters, `Up`/`Down` choose a range handle and `Left`/`Right` move it.
 - `Back`: close an open menu or player controls, exit fullscreen, or return to Browse. From a video, Series, Library or Progress it returns to the already loaded Browse page with the watched video selected; otherwise it loads the start page. On the start page, close the app.
 - Long press `Back`: open the app settings menu.
-- `Channel up/down`, `Page up/down`, or media seek keys: scroll the page.
+- `Channel up/down` or `Page up/down`: scroll the page.
+- Media rewind and fast-forward keys: skip 10 seconds while watching; elsewhere they scroll the page.
 - Media play/pause keys: toggle video playback when supported by the current player.
+
+### While watching fullscreen
+
+- `OK` with the player controls hidden pauses or resumes and shows the controls with Play/Pause selected. With the controls showing, `OK` activates the selected control.
+- `Left`/`Right` with the controls hidden skip 10 seconds back or forward, with a short position readout. With the controls showing, they move between the controls. `Back` hides the controls.
+- The control bar has -10s, Play/Pause, +10s, Quality and Fullscreen. The quality menu lists only the qualities the playing source offers.
+- When a video ends and the next-video countdown appears, Cancel is selected: `OK` or `Back` cancels the next video.
 
 On Series, Library, Progress, Profile and other pages without video cards, press Right from the sidebar to enter the page and move between its controls; Left from the page edge returns to the sidebar.
 
-On browse pages, the app prefers selecting video cards and avoids most surrounding buttons. On watch pages, the selectable player controls are limited to play/pause, quality, and fullscreen where possible.
+On browse pages, the app prefers selecting video cards and avoids most surrounding buttons. On watch pages, the selectable player controls are limited to the app's control bar where possible.
 
 ## Settings Menu
 
@@ -133,7 +143,7 @@ Generated Gradle files, APKs, local SDK paths, and build outputs are ignored by 
 
 Published releases are signed with one fixed release key, so a new version installs over the previous one. The key never goes into Git: the release workflow decodes it from the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD` and `RELEASE_KEY_ALIAS`, and `app/build.gradle` reads it from the `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD` and `RELEASE_KEY_ALIAS` environment variables. Without them, `./gradlew assembleRelease` builds an unsigned APK. Keep a backup of the keystore and its password: without them, updates can no longer be installed over existing installations.
 
-Release builds are not debuggable, so WebView remote debugging needs a debug build.
+Release builds are not debuggable, so WebView remote debugging needs a debug build. Debug builds use your local debug key, so a debug build cannot be installed over a release installation or the other way around without uninstalling first, which removes the login.
 
 ## Continuous Integration and Releases
 
@@ -167,15 +177,15 @@ git push origin v1.0.0
 
 The CSS and JavaScript injected into Dreaming Spanish pages after load — to adapt layout, navigation, playback controls, fullscreen behavior, autoplay handling, and menu focus for Android TV — lives in `app/src/main/assets/js/`:
 
-- `ds-tv-core.js`: layout CSS, the shared player-controls overlay, and D-pad spatial navigation.
+- `ds-tv-core.js`: layout CSS, the shared player-controls overlay (play/pause, 10-second skips, quality, fullscreen), the next-video countdown, Back to the loaded Browse page, and D-pad spatial navigation on Browse, watch and other pages, popups and range filters.
 - `ds-tv-playback-state.js`: tracks playback per page and player so only a video that has played can trigger automatic fullscreen exit.
 - `ds-tv-focus.js`: focus styling and initial tab order.
 - `ds-tv-autoplay.js`: the website autoplay toggle.
-- `ds-tv-network.js`: revalidates website data while allowing static asset caching, prefers hosted video sources over YouTube embeds, and records the qualities of the playing source.
+- `ds-tv-network.js`: runs before the website's own scripts. It revalidates website data while allowing static asset caching, prefers hosted video sources over YouTube embeds, records the qualities of the playing source, skips the website's tab sync posts and keeps the video catalogue out of its IndexedDB cache.
 
 Navigation reuses layout measurements only within a single remote-key action. Player controls update in batches when relevant elements change. Autoplay reuses the active switch, and automatic fullscreen checks player readiness instead of waiting a fixed startup delay.
 
-Run all behavior regression tests with `node --test tools/*.test.mjs` using Node.js 22 and a JDK on `PATH` or configured through `JAVA_HOME`. The suite covers playback state, player controls, navigation (including login), the network policy, the HTML patch and startup scripts, the user agent, the website language, and fullscreen request cancellation. Run Android Lint with `./gradlew lintDebug`.
+Run all behavior regression tests with `node --test tools/*.test.mjs` using Node.js 22 and a JDK on `PATH` or configured through `JAVA_HOME`. The suite covers playback state, player controls (pause, skips, quality, the next-video countdown), navigation (Browse, other pages, login, range filters), the network policy and website storage, the HTML patch and startup scripts, the user agent, the website language, the saved Browse page and Back through history, and fullscreen request cancellation. Run Android Lint with `./gradlew lintDebug`.
 
 ## Contributing
 
