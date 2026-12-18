@@ -283,19 +283,25 @@ test('the next-video countdown selects Cancel, and Back cancels it', () => {
     innerWidth: 1280, innerHeight: 720,
     location: { pathname: '/spanish/watch' },
     requestAnimationFrame: (callback) => callback(),
+    setTimeout: (callback) => { context.later = callback; },
     MutationObserver: class { constructor(callback) { context.mutate = callback; } observe() {} },
     getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
     KeyboardEvent: class {},
     document: {
       body: {},
-      querySelector: (selector) => countdown && selector.includes('.ds-video-overlay__playing-next [data-overlay-action]') ? cancel : null,
+      querySelector: (selector) => countdown && selector.includes('.ds-video-overlay__playing-next') ? cancel : null,
       querySelectorAll: () => [],
     },
     window: { __dsTvVisible: () => true },
   });
   vm.runInContext(section('  // When a video ends, the website counts down', "  // YouTube's iframe reports its position"), context);
+  let visible = false;
+  context.window.__dsTvVisible = () => visible;
   context.mutate();
-  assert.equal(context.window.__dsTvSelected, cancel, 'Cancel is selected as soon as the countdown appears');
+  assert.equal(context.window.__dsTvSelected, undefined, 'a fading-in Cancel is not selected yet');
+  visible = true;
+  context.later();
+  assert.equal(context.window.__dsTvSelected, cancel, 'Cancel is selected once it is visible');
   assert.deepEqual([context.window.__dsTvPointerX, context.window.__dsTvPointerY], [660, 424]);
   assert.equal(context.window.__dsTvCloseOpenPopup(), true, 'Back is handled by cancelling');
   assert.deepEqual(clicks, ['cancel']);

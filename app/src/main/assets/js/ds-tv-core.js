@@ -345,10 +345,17 @@
   };
   if (!window.__dsTvNextVideoObserver) {
     let queued = false;
+    let retries = 0;
+    // The countdown fades in, so its button can still be invisible when it is added: retry briefly.
+    const selectWhenVisible = () => {
+      if (window.__dsTvSelectNextVideoCancel() || window.__dsTvSelected === nextVideoCancel()) { retries = 0; return; }
+      if (document.querySelector('.ds-watch-page .ds-video-overlay__playing-next') && retries++ < 15) setTimeout(selectWhenVisible, 150);
+      else retries = 0;
+    };
     window.__dsTvNextVideoObserver = new MutationObserver(() => {
-      if (queued || !location.pathname.includes('/watch')) return;
+      if (queued || retries || !location.pathname.includes('/watch')) return;
       queued = true;
-      requestAnimationFrame(() => { queued = false; window.__dsTvSelectNextVideoCancel(); });
+      requestAnimationFrame(() => { queued = false; selectWhenVisible(); });
     });
     window.__dsTvNextVideoObserver.observe(document.body, { childList: true, subtree: true });
   }
