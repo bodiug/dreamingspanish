@@ -56,6 +56,8 @@ Default navigation mode is selection-based:
 - `Channel up/down`, `Page up/down`, or media seek keys: scroll the page.
 - Media play/pause keys: toggle video playback when supported by the current player.
 
+On Series, Library, Progress, Profile and other pages without video cards, press Right from the sidebar to enter the page and move between its controls; Left from the page edge returns to the sidebar.
+
 On browse pages, the app prefers selecting video cards and avoids most surrounding buttons. On watch pages, the selectable player controls are limited to play/pause, quality, and fullscreen where possible.
 
 ## Settings Menu

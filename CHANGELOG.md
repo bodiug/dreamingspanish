@@ -4,6 +4,7 @@
 
 ### Added
 
+- Navigate Series, Library, Progress, Profile and other pages without video cards with the remote; Right from the sidebar enters the page and Left from its edge returns (based on @TomNaber's fork).
 - Remember the last Browse sort and filters per language: the app starts there and Back returns there. Search text is not kept, and Reset session restores the defaults (based on @TomNaber's fork).
 - Pause and resume with OK while watching fullscreen; the controls appear with Play/Pause selected (@maxmuji).
 - Skip 10 seconds back or forward with Left/Right while watching fullscreen with the controls hidden, with the remote's rewind and fast-forward keys, or with new -10s/+10s buttons, for both the website's player and YouTube (@maxmuji).
