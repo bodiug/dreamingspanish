@@ -29,6 +29,7 @@ not grant rights to Dreaming Spanish's content, branding, or service.
 - Android TV launcher support with app icon and banner.
 - Fullscreen WebView for the Dreaming Spanish website.
 - Follows the website's language: Spanish, or French when your account uses Dreaming French.
+- Remembers the last Browse sort and filters per language and starts there. Search text is not kept; Reset session restores Easy with watched videos hidden.
 - Persistent Dreaming Spanish login through WebView cookies/storage. Log in and Sign up are reachable with the remote, and the on-screen keyboard stays open in text fields.
 - Fresh HTML, and same-origin data requests that are always revalidated with the server, so unchanged data such as the video catalogue is not downloaded again. Static assets use the normal HTTP cache. Login and settings remain stored.
 - Persisted website video queries are cleared before startup so the library loads fresh data instead of showing an old list first. Other stored data, including pending watch updates, is preserved.
@@ -68,7 +69,7 @@ Available settings:
 - The autoplay choice is saved using the website's own setting before startup and synchronized with its switch when a watch page opens.
 - `Auto fullscreen`: enable or disable automatic TV fullscreen after selecting a video.
 - `Refresh page`: reload the current Dreaming Spanish page.
-- `Reset session`: clear WebView cookies, cache, local storage, session storage, history, and reload the start page.
+- `Reset session`: clear WebView cookies, cache, local storage, session storage, history and the saved Browse filters, and reload the start page.
 - `Exit`: stop playback and close the app.
 
 ## Build Requirements
@@ -164,6 +165,7 @@ git push origin v1.0.0
 - `DesktopHtmlInterceptor.java`: loads the website's HTML for the main frame with the desktop user agent and serves the app's startup scripts.
 - `WebsiteHtmlPatch.java`: patches that HTML (desktop viewport, startup scripts, entry module preload). The website's Content Security Policy blocks inline scripts, so the startup scripts are served as files under `/_dreamingspanish_tv/` on the website's own origin, also through the website's service worker.
 - `WebsiteLanguage.java`: the website language library the start page follows.
+- `BrowsePage.java`: the start page, with the last Browse sort and filters per language.
 - `DesktopUserAgent.java`: a desktop Linux user agent with the Chrome version of the installed WebView.
 - `AutoFullscreenRequest.java`: scopes automatic fullscreen retries to the selected video and invalidates cancelled requests.
 - `CursorView.java`: the on-screen pointer used in mouse mode.
