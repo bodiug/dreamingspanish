@@ -93,3 +93,44 @@ test('HLS master playlists record the available heights for the current video', 
   await settle();
   assert.deepEqual([...window.__dsTvVideoHeights.v1], [720, 240], 'a fallback source replaces the heights');
 });
+
+test('the query cache is not copied to other tabs and is saved without the video catalogue', () => {
+  const posted = [];
+  class BroadcastChannel { constructor(name) { this.name = name; } postMessage(message) { posted.push([this.name, message]); } }
+  const saved = [];
+  class IDBObjectStore {
+    constructor(name, db) { this.name = name; this.transaction = { db: { name: db } }; }
+    put(value, key) { saved.push([this.name, value, key]); return 'request'; }
+    add(value) { saved.push([this.name, value]); return 'request'; }
+  }
+  const context = vm.createContext({
+    URL, setTimeout, BroadcastChannel, IDBObjectStore,
+    XMLHttpRequest: class { open() {} send() {} setRequestHeader() {} },
+    location: { href: 'https://app.dreaming.com/spanish/browse', origin: 'https://app.dreaming.com', search: '' },
+  });
+  context.window = context;
+  context.window.fetch = () => {};
+  vm.runInContext(readFileSync(new URL('../app/src/main/assets/js/ds-tv-network.js', import.meta.url), 'utf8'), context);
+  const sync = new context.window.BroadcastChannel('react-query-sync-broadcast');
+  sync.postMessage({ type: 'queryUpdated' });
+  const session = new context.window.BroadcastChannel('session-broadcast');
+  session.postMessage({ type: 'login' });
+  assert.deepEqual(posted, [['session-broadcast', { type: 'login' }]], 'only the login channel posts');
+  assert(sync instanceof context.window.BroadcastChannel);
+
+  const queries = [
+    { queryKey: ['videosState', { language: 'es' }], state: { data: 'catalogue' } },
+    { queryKey: ['videoState', 'id'], state: { data: 'video' } },
+    { queryKey: ['userState'], state: { data: 'user' } },
+    { queryKey: 'watchedVideosState', state: { data: 'watched' } },
+  ];
+  const row = { _id: 1, state: { queries } };
+  assert.equal(new context.IDBObjectStore('queries', 'react_query_offline_db').put(row, 1), 'request');
+  assert.deepEqual(saved[0][1].state.queries.map((q) => [].concat(q.queryKey)[0]), ['userState', 'watchedVideosState']);
+  assert.equal(saved[0][2], 1);
+  assert.equal(row.state.queries.length, 4, 'the website keeps its own copy unchanged');
+  new context.IDBObjectStore('queries', 'other_db').put(row);
+  new context.IDBObjectStore('mutations', 'react_query_offline_db').add(row);
+  assert.equal(saved[1][1], row);
+  assert.equal(saved[2][1], row);
+});

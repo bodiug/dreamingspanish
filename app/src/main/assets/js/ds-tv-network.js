@@ -47,6 +47,40 @@
     if (url && url.pathname === '/api/video') return Promise.resolve(result).then(preferHostedVideo);
     return playlistUrl(input) ? Promise.resolve(result).then(recordHeights) : result;
   };
+  // The website copies its whole query cache to other tabs after every update. The app is
+  // the only tab, so skip that copy; the login sync channel is left alone.
+  const NativeBroadcastChannel = window.BroadcastChannel;
+  if (typeof NativeBroadcastChannel === 'function') {
+    const TvBroadcastChannel = function (name) {
+      const channel = new NativeBroadcastChannel(name);
+      if (name === 'react-query-sync-broadcast') channel.postMessage = () => {};
+      return channel;
+    };
+    TvBroadcastChannel.prototype = NativeBroadcastChannel.prototype;
+    window.BroadcastChannel = TvBroadcastChannel;
+  }
+  // The website saves its query cache to IndexedDB on every update, including the 3 MB video
+  // catalogue that the app clears at the next start anyway. Leave the video lists out of what
+  // is saved, which saves copying them on every save and every read.
+  const CATALOGUE_QUERIES = ['videosState', 'videoState'];
+  const withoutCatalogue = (store, value) => {
+    try {
+      if (store.name !== 'queries' || store.transaction.db.name !== 'react_query_offline_db') return value;
+      const queries = value && value.state && value.state.queries;
+      if (!Array.isArray(queries)) return value;
+      const kept = queries.filter((query) => {
+        const key = Array.isArray(query && query.queryKey) ? query.queryKey[0] : query && query.queryKey;
+        return !CATALOGUE_QUERIES.includes(key);
+      });
+      return kept.length === queries.length ? value : { ...value, state: { ...value.state, queries: kept } };
+    } catch (e) { return value; }
+  };
+  if (window.IDBObjectStore) {
+    const put = IDBObjectStore.prototype.put;
+    const add = IDBObjectStore.prototype.add;
+    IDBObjectStore.prototype.put = function (value, ...rest) { return put.call(this, withoutCatalogue(this, value), ...rest); };
+    IDBObjectStore.prototype.add = function (value, ...rest) { return add.call(this, withoutCatalogue(this, value), ...rest); };
+  }
   const requests = new WeakMap();
   const open = XMLHttpRequest.prototype.open;
   const send = XMLHttpRequest.prototype.send;
