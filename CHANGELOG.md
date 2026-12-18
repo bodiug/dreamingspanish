@@ -15,7 +15,6 @@
 
 - Close filter popovers such as Duration and Difficulty with Back.
 - Return from a video, Series, Library or Progress to the already loaded Browse page, at the same position with the watched video selected, in about 1.2 s instead of 4 s on an NVIDIA SHIELD (based on @TomNaber's fork).
-- Show a black screen with a spinner between choosing a video and automatic fullscreen, instead of the watch page flashing up (@maxmuji).
 
 ## v1.0.9
 
