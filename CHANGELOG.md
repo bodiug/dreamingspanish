@@ -13,6 +13,7 @@
 
 ### Improved
 
+- Use less processor time: skip copying the website's data cache to other tabs, which the app does not have, and leave the 3 MB video catalogue out of the website's local database. On an NVIDIA SHIELD this saves about 1 s of processor time in the first 10 s after starting and about 9% during playback.
 - Close filter popovers such as Duration and Difficulty with Back.
 - Return from a video, Series, Library or Progress to the already loaded Browse page, at the same position with the watched video selected, in about 1.2 s instead of 4 s on an NVIDIA SHIELD (based on @TomNaber's fork).
 
