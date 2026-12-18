@@ -16,6 +16,8 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -403,6 +405,24 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript(tvWebScripts.setPlaybackCall(play ? "play" : "pause"), null);
     }
 
+    private WebResourceResponse interceptWebsiteRequest(WebResourceRequest request) {
+        if (request == null || !"GET".equalsIgnoreCase(request.getMethod())) return null;
+        Uri url = request.getUrl();
+        if (url == null || !"https".equals(url.getScheme()) || !"app.dreaming.com".equals(url.getHost())
+                || (url.getPort() != -1 && url.getPort() != 443)) {
+            return null;
+        }
+        String path = url.getEncodedPath();
+        if (path != null && path.startsWith(WebsiteHtmlPatch.SCRIPT_PREFIX)) {
+            return DesktopHtmlInterceptor.loadStartupScript(path, tvWebScripts.networkPolicyScript());
+        }
+        if (request.isForMainFrame()) {
+            return DesktopHtmlInterceptor.loadDesktopHtml(url.toString(), desktopUserAgent,
+                    preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true));
+        }
+        return null;
+    }
+
     private void configureWebView() {
         WebSettings settings = webView.getSettings();
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
@@ -420,6 +440,15 @@ public class MainActivity extends Activity {
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
+
+        // Once the website's service worker controls the page, script requests reach the app here
+        // instead of through the WebViewClient.
+        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                return interceptWebsiteRequest(request);
+            }
+        });
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -443,20 +472,8 @@ public class MainActivity extends Activity {
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (request != null
-                        && request.isForMainFrame()
-                        && "GET".equalsIgnoreCase(request.getMethod())
-                        && request.getUrl() != null
-                        && "app.dreaming.com".equals(request.getUrl().getHost())) {
-                    WebResourceResponse response = DesktopHtmlInterceptor.loadDesktopHtml(
-                            request.getUrl().toString(), desktopUserAgent,
-                            preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true),
-                            tvWebScripts.networkPolicyScript());
-                    if (response != null) {
-                        return response;
-                    }
-                }
-                return super.shouldInterceptRequest(view, request);
+                WebResourceResponse response = interceptWebsiteRequest(request);
+                return response != null ? response : super.shouldInterceptRequest(view, request);
             }
 
             @Override

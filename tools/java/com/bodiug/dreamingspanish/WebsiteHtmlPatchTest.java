@@ -6,18 +6,33 @@ public final class WebsiteHtmlPatchTest {
                 + "<script src=\"/app-init.js\"></script>"
                 + "<script type=\"module\" crossorigin src=\"/assets/index-D_kQSz7i.js\"></script>"
                 + "</head><body><div id=\"root\"></div></body></html>";
-        String patched = WebsiteHtmlPatch.patch(html, true, "/*policy*/");
+        String patched = WebsiteHtmlPatch.patch(html, true);
+        require(!patched.matches("(?s).*<script(?![^>]*\\ssrc=)[^>]*>.*"), "No inline scripts, which the website's CSP blocks");
+        int setup = patched.indexOf("<script src=\"/_dreamingspanish_tv/setup-autoplay-on.js\"></script>");
+        require(setup > 0 && setup < patched.indexOf("/app-init.js"), "The app's setup runs before website scripts");
         int preload = patched.indexOf("<link rel=\"modulepreload\" crossorigin href=\"/assets/index-D_kQSz7i.js\">");
-        int bootstrap = patched.indexOf("indexedDB.open('react_query_offline_db')");
-        int load = patched.indexOf("await import('/assets/index-D_kQSz7i.js')");
-        require(preload > 0, "Preloads the entry module");
-        require(preload < bootstrap && bootstrap < load, "Preload starts before the cleanup, the import waits for it");
+        int bootstrap = patched.indexOf("<script type=\"module\" src=\"/_dreamingspanish_tv/bootstrap/assets/index-D_kQSz7i.js\"></script>");
+        require(preload > 0 && preload < bootstrap, "Preloads the entry module and loads it through the bootstrap");
         require(!patched.contains("src=\"/assets/index-D_kQSz7i.js\""), "The original entry script is replaced");
-        require(patched.indexOf("/*policy*/") < patched.indexOf("/app-init.js"), "The network policy runs before website scripts");
-        require(patched.contains("localStorage.removeItem('autoplay')"), "Website autoplay follows the setting");
         require(patched.contains("width=1280") && !patched.contains("width=device-width"), "Desktop viewport");
+        require(WebsiteHtmlPatch.patch(html, false).contains("/_dreamingspanish_tv/setup-autoplay-off.js"), "Autoplay off setup");
+
+        String on = WebsiteHtmlPatch.startupScript("/_dreamingspanish_tv/setup-autoplay-on.js", "/*policy*/");
+        require(on.startsWith("/*policy*/") && on.contains("localStorage.removeItem('autoplay')"), "Setup with autoplay on");
+        String off = WebsiteHtmlPatch.startupScript("/_dreamingspanish_tv/setup-autoplay-off.js", "/*policy*/");
+        require(off.contains("localStorage.setItem('autoplay','false')"), "Setup with autoplay off");
+        String boot = WebsiteHtmlPatch.startupScript("/_dreamingspanish_tv/bootstrap/assets/index-D_kQSz7i.js", "");
+        require(boot.indexOf("indexedDB.open('react_query_offline_db')") < boot.indexOf("await import('/assets/index-D_kQSz7i.js')"),
+                "The bootstrap clears stored video lists, then imports the entry module");
+        require(WebsiteHtmlPatch.startupScript("/_dreamingspanish_tv/bootstrap/assets/x.js');alert(1);//.js", "") == null,
+                "Only plain entry module paths are accepted");
+        require(WebsiteHtmlPatch.startupScript("/_dreamingspanish_tv/bootstrap/https://evil.example/x.js", "") == null,
+                "No modules from other origins");
+        require(WebsiteHtmlPatch.startupScript("/_dreamingspanish_tv/other.js", "") == null, "Unknown paths are not served");
+        require(WebsiteHtmlPatch.startupScript("/assets/index.js", "") == null, "Website paths are not served");
+
         String unknown = "<html><head><script src=\"/other.js\"></script></head></html>";
-        require(!WebsiteHtmlPatch.patch(unknown, false, "").contains("modulepreload"), "No preload without an entry module");
+        require(!WebsiteHtmlPatch.patch(unknown, false).contains("modulepreload"), "No preload without an entry module");
         System.out.println("Website HTML patch checks passed");
     }
 

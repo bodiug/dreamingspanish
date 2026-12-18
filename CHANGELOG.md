@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Improved
+
+- Keep the website's Content Security Policy unchanged: the app's startup scripts are now served as same-origin files instead of inline scripts (approach by @TomNaber in #4).
+
 ## v1.0.8
 
 ### Improved

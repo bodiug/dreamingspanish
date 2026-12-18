@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +20,7 @@ final class DesktopHtmlInterceptor {
     private DesktopHtmlInterceptor() {
     }
 
-    static WebResourceResponse loadDesktopHtml(String url, String userAgent, boolean autoplayEnabled, String networkPolicyScript) {
+    static WebResourceResponse loadDesktopHtml(String url, String userAgent, boolean autoplayEnabled) {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -45,7 +46,7 @@ final class DesktopHtmlInterceptor {
             try (InputStream responseStream = stream) {
                 html = new String(readFully(responseStream), StandardCharsets.UTF_8);
             }
-            String patchedHtml = WebsiteHtmlPatch.patch(html, autoplayEnabled, networkPolicyScript);
+            String patchedHtml = WebsiteHtmlPatch.patch(html, autoplayEnabled);
             return new WebResourceResponse(
                     "text/html",
                     "UTF-8",
@@ -73,12 +74,21 @@ final class DesktopHtmlInterceptor {
         headers.remove("Content-Length");
         headers.remove("content-encoding");
         headers.remove("content-length");
-        for (Map.Entry<String, String> entry : headers.entrySet()) {
-            if ("content-security-policy".equalsIgnoreCase(entry.getKey())) {
-                entry.setValue(ContentSecurityPolicy.allowInlineScripts(entry.getValue()));
-            }
-        }
         return headers;
+    }
+
+    static WebResourceResponse loadStartupScript(String path, String networkPolicyScript) {
+        String script = WebsiteHtmlPatch.startupScript(path, networkPolicyScript);
+        if (script == null) {
+            return null;
+        }
+        return new WebResourceResponse(
+                "text/javascript",
+                "UTF-8",
+                200,
+                "OK",
+                Collections.singletonMap("Cache-Control", "no-store"),
+                new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static byte[] readFully(InputStream stream) throws IOException {

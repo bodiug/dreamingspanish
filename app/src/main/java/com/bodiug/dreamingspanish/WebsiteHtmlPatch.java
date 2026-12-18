@@ -3,19 +3,34 @@ package com.bodiug.dreamingspanish;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+// The website's Content Security Policy allows same-origin script files but blocks inline
+// scripts, so the app's startup scripts are served as files under a reserved path of the
+// website's origin instead of being written inline into the page (approach by Tom Naber).
 final class WebsiteHtmlPatch {
+    static final String SCRIPT_PREFIX = "/_dreamingspanish_tv/";
+    private static final String SETUP_AUTOPLAY_ON = SCRIPT_PREFIX + "setup-autoplay-on.js";
+    private static final String SETUP_AUTOPLAY_OFF = SCRIPT_PREFIX + "setup-autoplay-off.js";
+    private static final String BOOTSTRAP_PREFIX = SCRIPT_PREFIX + "bootstrap";
+    private static final String ENTRY_MODULE_PATH = "/assets/[A-Za-z0-9_.-]+\\.js";
+    private static final Pattern ENTRY_MODULE = Pattern.compile(ENTRY_MODULE_PATH);
+    private static final Pattern ENTRY_MODULE_TAG = Pattern.compile(
+            "<script\\b(?=[^>]*type=\"module\")[^>]*src=\"(" + ENTRY_MODULE_PATH + ")\"[^>]*>\\s*</script>");
     private static final int DESKTOP_VIEWPORT_WIDTH = 1280;
 
     private WebsiteHtmlPatch() {
     }
 
-    static String patch(String html, boolean autoplayEnabled, String networkPolicyScript) {
-        html = patchWebsiteBootstrap(html);
-        String autoplay = "<script>try{localStorage."
-                + (autoplayEnabled ? "removeItem('autoplay')" : "setItem('autoplay','false')")
-                + ";}catch(e){}</script>";
-        html = html.replaceFirst("<head>", Matcher.quoteReplacement(
-                "<head><script>" + networkPolicyScript + "</script>" + autoplay));
+    static String patch(String html, boolean autoplayEnabled) {
+        Matcher entry = ENTRY_MODULE_TAG.matcher(html);
+        if (entry.find()) {
+            String module = entry.group(1);
+            // Download the entry module while the startup cleanup runs, instead of only after it.
+            html = entry.replaceFirst(Matcher.quoteReplacement(
+                    "<link rel=\"modulepreload\" crossorigin href=\"" + module + "\">"
+                            + "<script type=\"module\" src=\"" + BOOTSTRAP_PREFIX + module + "\"></script>"));
+        }
+        String setup = autoplayEnabled ? SETUP_AUTOPLAY_ON : SETUP_AUTOPLAY_OFF;
+        html = html.replaceFirst("<head>", Matcher.quoteReplacement("<head><script src=\"" + setup + "\"></script>"));
         String viewport = "<meta name=\"viewport\" content=\"width=" + DESKTOP_VIEWPORT_WIDTH
                 + ", initial-scale=1, maximum-scale=1, user-scalable=no\">";
         if (html.contains("name=\"viewport\"")) {
@@ -24,17 +39,25 @@ final class WebsiteHtmlPatch {
         return html.replaceFirst("<head>", "<head>" + viewport);
     }
 
-    private static String patchWebsiteBootstrap(String html) {
-        // Clear only persisted video queries before React hydrates its offline cache.
-        Pattern module = Pattern.compile("<script\\b(?=[^>]*type=\"module\")[^>]*src=\"(/assets/[A-Za-z0-9_.-]+\\.js)\"[^>]*>\\s*</script>");
-        Matcher match = module.matcher(html);
-        if (!match.find()) {
-            return html;
+    // Returns the startup script for a path under SCRIPT_PREFIX, or null for any other path.
+    static String startupScript(String path, String networkPolicyScript) {
+        if (SETUP_AUTOPLAY_ON.equals(path) || SETUP_AUTOPLAY_OFF.equals(path)) {
+            return networkPolicyScript + "\ntry{localStorage."
+                    + (SETUP_AUTOPLAY_ON.equals(path) ? "removeItem('autoplay')" : "setItem('autoplay','false')")
+                    + ";}catch(e){}\n";
         }
-        // Download the entry module while the cleanup below runs, instead of only after it.
-        String preload = "<link rel=\"modulepreload\" crossorigin href=\"" + match.group(1) + "\">";
-        String bootstrap = preload + "<script type=\"module\">"
-                + "await new Promise(resolve=>{"
+        if (path != null && path.startsWith(BOOTSTRAP_PREFIX)) {
+            String module = path.substring(BOOTSTRAP_PREFIX.length());
+            if (!ENTRY_MODULE.matcher(module).matches()) {
+                return null;
+            }
+            // Clear only persisted video queries before React hydrates its offline cache.
+            return CLEANUP + "await import('" + module + "');\n";
+        }
+        return null;
+    }
+
+    private static final String CLEANUP = "await new Promise(resolve=>{"
                 + "try{const request=indexedDB.open('react_query_offline_db');"
                 + "request.onupgradeneeded=()=>{request.transaction.abort();resolve();};"
                 + "request.onerror=()=>resolve();"
@@ -50,8 +73,5 @@ final class WebsiteHtmlPatch {
                 + "const key=Array.isArray(query.queryKey)?query.queryKey[0]:query.queryKey;"
                 + "return key!=='videosState'&&key!=='videoState';});row.update(value);}"
                 + "row.continue();};}catch(e){db.close();resolve();}};"
-                + "}catch(e){resolve();}});"
-                + "await import('" + match.group(1) + "');</script>";
-        return match.replaceFirst(Matcher.quoteReplacement(bootstrap));
-    }
+                + "}catch(e){resolve();}});";
 }
