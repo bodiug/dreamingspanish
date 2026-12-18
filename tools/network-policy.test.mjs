@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-test('data stays fresh while assets can use HTTP caching', () => {
+test('data is always revalidated while assets can use HTTP caching', () => {
   const calls = [];
   class XHR {
     open() {}
@@ -20,10 +20,10 @@ test('data stays fresh while assets can use HTTP caching', () => {
   vm.runInContext(script, context);
   const fetch = context.window.fetch;
   fetch('/videos/production/es.json', { headers: { Authorization: 'token' } });
-  assert.equal(calls.at(-1)[1].cache, 'no-store');
+  assert.equal(calls.at(-1)[1].cache, 'no-cache');
   assert.equal(calls.at(-1)[1].headers.Authorization, 'token');
   fetch({ url: 'https://app.dreaming.com/.netlify/functions/user' });
-  assert.equal(calls.at(-1)[1].cache, 'no-store');
+  assert.equal(calls.at(-1)[1].cache, 'no-cache');
   for (const url of ['/assets/app-hash.js', '/assets/style.css', '/favicon/icon.png', 'https://www.youtube.com/embed/id']) {
     fetch(url);
     assert.equal(calls.at(-1)[1], undefined);
@@ -31,7 +31,7 @@ test('data stays fresh while assets can use HTTP caching', () => {
   const xhr = new XHR();
   xhr.open('GET', '/.netlify/functions/videos');
   xhr.send();
-  assert.deepEqual(calls.at(-1), ['Cache-Control', 'no-cache']);
+  assert.deepEqual(calls.at(-1), ['Cache-Control', 'max-age=0']);
   const count = calls.length;
   xhr.open('GET', '/assets/image.png');
   xhr.send();

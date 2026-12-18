@@ -7,6 +7,8 @@
       return url.origin === location.origin ? url : null;
     } catch (e) { return null; }
   };
+  // Website data is always revalidated with the server (ETag), so it is never stale, while an
+  // unchanged response such as the 3 MB video catalogue comes back as a small 304.
   const freshData = (url) => !!url && !/^\/(assets|favicon)\//.test(url.pathname);
   // YouTube embeds stall and fail with player error 5 in the TV WebView, after which the website
   // switches to its own player and restarts the video. Offer only the hosted sources when present.
@@ -41,7 +43,7 @@
   const fetch = window.fetch;
   window.fetch = function (input, options) {
     const url = sameOriginUrl(input);
-    const result = fetch.call(this, input, freshData(url) ? { ...options, cache: 'no-store' } : options);
+    const result = fetch.call(this, input, freshData(url) ? { ...options, cache: 'no-cache' } : options);
     if (url && url.pathname === '/api/video') return Promise.resolve(result).then(preferHostedVideo);
     return playlistUrl(input) ? Promise.resolve(result).then(recordHeights) : result;
   };
@@ -53,7 +55,7 @@
     return open.call(this, method, url, ...args);
   };
   XMLHttpRequest.prototype.send = function (...args) {
-    if (requests.get(this)) this.setRequestHeader('Cache-Control', 'no-cache');
+    if (requests.get(this)) this.setRequestHeader('Cache-Control', 'max-age=0');
     return send.apply(this, args);
   };
 })();

@@ -25,7 +25,7 @@ not grant rights to Dreaming Spanish's content, branding, or service.
 - Android TV launcher support with app icon and banner.
 - Fullscreen WebView for the Dreaming Spanish website.
 - Persistent Dreaming Spanish login through WebView cookies/storage.
-- Fresh HTML and same-origin data requests, while static assets use the normal HTTP cache. Login and settings remain stored.
+- Fresh HTML, and same-origin data requests that are always revalidated with the server, so unchanged data such as the video catalogue is not downloaded again. Static assets use the normal HTTP cache. Login and settings remain stored.
 - Persisted website video queries are cleared before startup so the library loads fresh data instead of showing an old list first. Other stored data, including pending watch updates, is preserved.
 - Desktop viewport on TV to avoid the mobile layout.
 - Remote-friendly selection navigation for video cards, toolbar filters, menus, and watch-page controls.

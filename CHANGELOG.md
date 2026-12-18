@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Improved
+
+- Revalidate website data with the server instead of always downloading it again, so an unchanged video catalogue (about 0.5 MB compressed, 3 MB uncompressed) is not transferred on every visit while the video overview stays current.
+
 ## v1.0.7
 
 ### Fixed
