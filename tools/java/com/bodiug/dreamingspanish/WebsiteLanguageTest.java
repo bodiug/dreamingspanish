@@ -2,10 +2,6 @@ package com.bodiug.dreamingspanish;
 
 public final class WebsiteLanguageTest {
     public static void main(String[] args) {
-        require(WebsiteLanguage.SPANISH.startUrl().equals("https://app.dreaming.com/spanish/browse?sort=easy&hide-watched=true"),
-                "Spanish keeps the existing start page");
-        require(WebsiteLanguage.FRENCH.startUrl().equals("https://app.dreaming.com/french/browse?sort=easy&hide-watched=true"),
-                "French opens the French library");
         require(WebsiteLanguage.fromUrl("https://app.dreaming.com/french/watch?id=abc") == WebsiteLanguage.FRENCH,
                 "A French page is recognised");
         require(WebsiteLanguage.fromUrl("https://app.dreaming.com/spanish") == WebsiteLanguage.SPANISH,

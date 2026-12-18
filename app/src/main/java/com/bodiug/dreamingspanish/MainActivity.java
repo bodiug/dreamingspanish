@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private static final String PREF_WEBSITE_AUTOPLAY = "website_autoplay";
     private static final String PREF_AUTO_FULLSCREEN = "auto_fullscreen";
     private static final String PREF_LANGUAGE = "language";
+    private static final String PREF_BROWSE_FILTERS = "browse_filters_";
     private static final int SEEK_SECONDS = 10;
 
     private WebView webView;
@@ -168,7 +169,7 @@ public class MainActivity extends Activity {
         }
 
         if (savedInstanceState == null) {
-            webView.loadUrl(language.startUrl());
+            webView.loadUrl(startUrl());
         } else {
             webView.restoreState(savedInstanceState);
         }
@@ -215,7 +216,7 @@ public class MainActivity extends Activity {
             exitFullScreenVideo();
         } else if (webView != null && !isStartPage(webView.getUrl())) {
             pageGeneration++;
-            webView.loadUrl(language.startUrl());
+            webView.loadUrl(startUrl());
         } else {
             finish();
         }
@@ -230,8 +231,24 @@ public class MainActivity extends Activity {
         preferences.edit().putString(PREF_LANGUAGE, shown.path).apply();
     }
 
+    private String startUrl() {
+        return BrowsePage.url(language, preferences.getString(browseFiltersPreference(language), null));
+    }
+
+    private static String browseFiltersPreference(WebsiteLanguage language) {
+        return PREF_BROWSE_FILTERS + language.path;
+    }
+
+    // The start page keeps the last sort and filters used on Browse, per language.
+    private void rememberBrowseFilters(String url) {
+        String filters = BrowsePage.queryFromUrl(url, language);
+        String key = browseFiltersPreference(language);
+        if (filters == null || filters.equals(preferences.getString(key, null))) return;
+        preferences.edit().putString(key, filters).apply();
+    }
+
     private boolean isStartPage(String url) {
-        return url != null && language.startUrl().equals(
+        return url != null && startUrl().equals(
                 Uri.parse(url).buildUpon().fragment(null).build().toString());
     }
 
@@ -398,11 +415,14 @@ public class MainActivity extends Activity {
         webView.clearHistory();
         webView.clearFormData();
         WebStorage.getInstance().deleteAllData();
+        SharedPreferences.Editor editor = preferences.edit();
+        for (WebsiteLanguage each : WebsiteLanguage.values()) editor.remove(browseFiltersPreference(each));
+        editor.apply();
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.removeAllCookies(value -> {
             if (destroyed) return;
             cookieManager.flush();
-            webView.loadUrl(language.startUrl());
+            webView.loadUrl(startUrl());
         });
     }
 
@@ -491,6 +511,7 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 followWebsiteLanguage(url);
+                rememberBrowseFilters(url);
                 if (url != null && !url.equals(currentPage)) pageChanged(url);
             }
 

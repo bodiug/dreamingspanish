@@ -4,7 +4,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 // The language library the website shows. The website decides it from the account's
-// subscription and its own language menu; the app follows it for its start page.
+// subscription and its own language menu; the app follows it for its start page (BrowsePage).
 enum WebsiteLanguage {
     SPANISH("spanish"),
     FRENCH("french"),
@@ -12,16 +12,11 @@ enum WebsiteLanguage {
 
     private static final Pattern LANGUAGE_PAGE =
             Pattern.compile("^https://app\\.dreaming\\.com/([a-z]+)(?:[/?#]|$)");
-    private static final String START_QUERY = "/browse?sort=easy&hide-watched=true";
 
     final String path;
 
     WebsiteLanguage(String path) {
         this.path = path;
-    }
-
-    String startUrl() {
-        return "https://app.dreaming.com/" + path + START_QUERY;
     }
 
     // The language of a website page, or null for pages outside a language library.
