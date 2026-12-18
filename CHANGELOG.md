@@ -10,6 +10,11 @@
 - Skip 10 seconds back or forward with Left/Right while watching fullscreen with the controls hidden, with the remote's rewind and fast-forward keys, or with new -10s/+10s buttons, for both the website's player and YouTube (@maxmuji).
 - Cancel the next-video countdown with OK or Back; Cancel is selected as soon as the countdown appears (based on @TomNaber's fork).
 
+### Improved
+
+- Return from a video, Series, Library or Progress to the already loaded Browse page, at the same position with the watched video selected, in about 1.2 s instead of 4 s on an NVIDIA SHIELD (based on @TomNaber's fork).
+
+
 ## v1.0.9
 
 ### Added
