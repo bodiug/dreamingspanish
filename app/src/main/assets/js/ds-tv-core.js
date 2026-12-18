@@ -534,6 +534,15 @@
     const popupRoots = [...document.querySelectorAll('.dropdown-menu.show,.ds-form-dropdown__menu.show,[role="listbox"],[role="menu"],[role="dialog"],.ds-select-menu,.ds-popover,[class*="popover"],.ds-video-settings-menu,.ds-tv-player-quality-menu.show')].filter((el) => isVisible(el) && !el.closest('.ds-sidebar-area') && !el.classList.contains('ds-browse-menu'));
     const popupRoot = popupRoots.sort((a, b) => rect(b).width * rect(b).height - rect(a).width * rect(a).height)[0];
     const popupItems = popupRoot ? [...new Set([...popupRoot.querySelectorAll('[data-ds-tv-player-action],.dropdown-item,.ds-form-dropdown__item,.ds-video-settings-menu__option,button,a[role="button"],[role="button"],[role="option"],[role="menuitem"],a[href],label,input:not([type="hidden"]),textarea,select,[tabindex]:not([tabindex="-1"])')].map((el) => el.classList && el.classList.contains('dropdown-item') ? el : clickable(el)))].filter(isVisible).sort((a, b) => { const ar = rect(a); const br = rect(b); return ar.top - br.top || ar.left - br.left; }) : [];
+    // Profile, Series, Library, Progress and Premium have ordinary controls in main, some of them
+    // below the fold. Only the active slide of a carousel takes part.
+    // Based on the page navigation in TomNaber's fork.
+    const rendered = (el) => { const r = rect(el); const cs = computedStyle(el); return r.width > 8 && r.height > 8 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
+    const pageMain = !popupRoot && !toolbarRoot && !watchRoot && !allVideos.length && document.querySelector('main,[role="main"]');
+    const pageItems = pageMain ? [...pageMain.querySelectorAll('a[href],button,input:not([type="hidden"]),textarea,select,[role="button"],[role="switch"],[role="tab"],[role="checkbox"]')]
+      .filter((el) => !el.closest('[aria-hidden="true"],[inert],.slick-slide:not(.slick-active),[aria-disabled="true"]') && !toolbarItems.includes(el) && !menuItems.includes(el) && rendered(el))
+      .sort((a, b) => rect(a).top - rect(b).top || rect(a).left - rect(b).left) : [];
+    const pageStart = pageItems.find(isVisible) || pageItems[0];
     const watchMenuItem = menuItems.find((el) => el.matches && el.matches('.ds-sidebar__links-link--watch')) || menuItems.find((el) => /\bwatch\b/i.test((el.textContent || '').trim())) || menuItems[0];
     const menuStartItem = watchMenuItem || menuItems[0];
     let current = window.__dsTvSelected;
@@ -549,10 +558,10 @@
     }
     if (direction === 'left' && currentIsWatch && menuStartItem && !popupItems.length) { items = [menuStartItem]; }
     if (direction === 'right' && currentIsMenu && !popupItems.length) { items = watchItems.length && !videoItems.length ? watchItems : videoItems; }
-    if (!items.length) { items = [...videoItems, ...toolbarItems, ...menuItems]; }
+    if (!items.length) { items = [...videoItems, ...pageItems, ...toolbarItems, ...menuItems]; }
     if (!items.length && watchItems.length) { items = watchItems; }
     if (!items.length) return '';
-    if (!current || !document.contains(current) || !isVisible(current)) { current = document.activeElement && isVisible(document.activeElement) ? document.activeElement : null; }
+    if (!current || !document.contains(current) || !(isVisible(current) || pageItems.includes(current))) { current = document.activeElement && isVisible(document.activeElement) ? document.activeElement : null; }
     let origin = current ? center(current) : { x: window.__dsTvPreferredX || innerWidth / 2, y: window.__dsTvPreferredY || innerHeight / 2 };
     let next = null;
     const videoCenters = videoItems.map((el) => ({ el, c: center(el), r: rect(el) }));
@@ -570,7 +579,7 @@
       else { const candidates = popupCenters.filter((item) => item.el !== current).filter((item) => direction === 'left' ? item.c.x < origin.x - 10 : item.c.x > origin.x + 10); next = selectNearest(candidates, origin.x, origin.y) || current; }
     }
     else if (currentIsMenu) {
-      if (direction === 'right') { next = watchItems.length && !videoItems.length ? watchItems[0] : videoItems[0]; }
+      if (direction === 'right') { next = watchItems.length && !videoItems.length ? watchItems[0] : (videoItems[0] || pageStart); }
       else if (direction === 'up' || direction === 'down') { const index = Math.max(0, menuItems.indexOf(current)); const nextIndex = Math.max(0, Math.min(menuItems.length - 1, index + (direction === 'down' ? 1 : -1))); next = menuItems[nextIndex]; }
       else { next = current; }
     }
@@ -580,6 +589,30 @@
       else if (direction === 'up' || direction === 'down') { const nextIndex = Math.max(0, Math.min(watchItems.length - 1, index + (direction === 'down' ? 1 : -1))); next = watchItems[nextIndex]; }
       else { const candidates = watchCenters.filter((item) => item.el !== current).filter((item) => { const dx = item.c.x - origin.x; return direction === 'left' ? dx < -10 : dx > 10; }); next = selectNearest(candidates, origin.x, origin.y) || current; }
       if (next && !fullyVisible(next) && !watchItems.includes(next)) { window.__dsTvPendingElement = next; const p = center(next); window.__dsTvPreferredX = p.x; window.__dsTvPreferredY = p.y; window.__dsTvSelected = null; document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected')); next.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' }); return 'SCROLLED'; }
+    }
+    else if (pageItems.length && !currentIsToolbar) {
+      if (!pageItems.includes(current) || direction === 'nearest') {
+        next = pageStart;
+      } else {
+        const horizontal = direction === 'left' || direction === 'right';
+        const sign = direction === 'left' || direction === 'up' ? -1 : 1;
+        let best = Infinity;
+        for (const el of pageItems) {
+          const point = center(el);
+          const dx = point.x - origin.x;
+          const dy = point.y - origin.y;
+          const distance = sign * (horizontal ? dx : dy);
+          if (distance <= 8) continue;
+          // Left/right stay on the current row; up/down prefer the nearest row.
+          if (horizontal && Math.abs(dy) > 42) continue;
+          if (!horizontal && (point.x < 0 || point.x > innerWidth)) continue;
+          const score = distance + (horizontal ? Math.abs(dy) * 2 : Math.abs(dx) * 0.25);
+          if (score < best) { best = score; next = el; }
+        }
+        if (!next && direction === 'left') next = menuItems.find((el) => el.getAttribute && el.getAttribute('aria-current') === 'page') || menuStartItem;
+        if (!next && direction === 'up') next = topbarItems[0] || current;
+        if (!next) next = current;
+      }
     }
     else if (direction === 'nearest') { next = selectNearest(videoCenters.length ? videoCenters : items.map((el) => ({ el, c: center(el) })), window.__dsTvPreferredX || origin.x, window.__dsTvPreferredY || origin.y); }
     else if (direction === 'down' && currentIsToolbar && topbarItems.includes(current) && browseToolbarItems.length) { next = selectNearest(browseToolbarItems.map((el) => ({ el, c: center(el) })), origin.x, rect(browseToolbarItems[0]).top); }
@@ -608,6 +641,12 @@
     document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected'));
     window.__dsTvSelected = next; next.classList.add('__ds-tv-selected');
     next.closest && next.closest('.ds-tv-player-controls')?.classList.add('__ds-tv-selection-active');
+    if (pageItems.includes(next)) {
+      // Bring page controls below the fold or behind the fixed header into view.
+      const behindHeader = rect(next).top < (topbarRoot ? rect(topbarRoot).bottom : 0);
+      next.scrollIntoView && next.scrollIntoView({ block: behindHeader ? 'center' : 'nearest', inline: 'nearest', behavior: 'instant' });
+      rectangles.delete(next);
+    }
     const p = center(next); window.__dsTvPointerX = p.x; window.__dsTvPointerY = p.y;
     window.__dsTvPreferredX = p.x; window.__dsTvPreferredY = p.y;
     next.focus && next.focus({ preventScroll: true });
