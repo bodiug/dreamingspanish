@@ -399,7 +399,7 @@
     const toolbarRoot = document.querySelector('.ds-browse-toolbar');
     const browseToolbarItems = toolbarRoot ? [...new Set([...toolbarRoot.querySelectorAll('button,[role="button"],a[href],input:not([type="hidden"]),[tabindex]:not([tabindex="-1"])')].map(clickable))].filter(isVisible).sort((a, b) => rect(a).left - rect(b).left) : [];
     // The site's top bar holds Log in / Sign up (when logged out) and the profile link.
-    const topbarRoot = document.querySelector('.ds-top-navbar');
+    const topbarRoot = document.querySelector('.ds-top-navbar,header[class*="topNavbar"]');
     const topbarItems = topbarRoot ? [...new Set([...topbarRoot.querySelectorAll('button,[role="button"],a[href]')].map(clickable))].filter((el) => isVisible(el) && !el.closest('.ds-sidebar-area') && !browseToolbarItems.includes(el)).sort((a, b) => rect(a).left - rect(b).left) : [];
     const toolbarItems = [...browseToolbarItems, ...topbarItems];
     const menuItems = [...new Set([...menuRoot.querySelectorAll('a[href],button,[role="button"],[tabindex]:not([tabindex="-1"])')].map(clickable))].filter(isVisible).sort((a, b) => rect(a).top - rect(b).top);

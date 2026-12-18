@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Reach the website's Log in and Sign up buttons with the remote, select text fields in popups, and keep the on-screen keyboard open in the login form (@maxmuji in #1).
+
 ### Improved
 
 - Keep the website's Content Security Policy unchanged: the app's startup scripts are now served as same-origin files instead of inline scripts (approach by @TomNaber in #4).

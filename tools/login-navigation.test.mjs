@@ -53,7 +53,7 @@ function setup({ cards = [], toolbar = [], topbar = [], dialog = null } = {}) {
       getElementById: () => ({}), head: { appendChild() {} },
       querySelector: (selector) => {
         if (selector === '.ds-browse-toolbar') return toolbar.length ? root(toolbar) : null;
-        if (selector === '.ds-top-navbar') return topbar.length ? root(topbar) : null;
+        if (selector.split(',').includes('header[class*="topNavbar"]')) return topbar.length ? root(topbar) : null;
         return null;
       },
       body: { querySelectorAll: () => [] },
