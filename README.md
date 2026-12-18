@@ -7,11 +7,15 @@ own access to the Dreaming Spanish service.
 
 Dreaming Spanish TV is a small Android TV app that opens the Dreaming Spanish web app in a fullscreen native `WebView`.
 
-It starts at:
+It starts at the video library of the language your Dreaming account uses, for example:
 
 ```text
 https://app.dreaming.com/spanish/browse?sort=easy&hide-watched=true
 ```
+
+Dreaming French works too: the website decides the language from your subscription and its own language menu, and the app follows it.
+
+To install, download `app-debug.apk` from the [latest release](https://github.com/bodiug/dreamingspanish/releases/latest) and sideload it on your Android TV device (see [Install On Android TV](#install-on-android-tv)).
 
 The app is built for TV remote navigation. It forces a desktop-style viewport, keeps the left menu visible, makes video cards easier to select, hides distracting watch-page sections, and adds TV-friendly controls for fullscreen playback, pause/play, quality selection, refresh, autoplay settings, and session reset.
 
@@ -24,18 +28,21 @@ not grant rights to Dreaming Spanish's content, branding, or service.
 
 - Android TV launcher support with app icon and banner.
 - Fullscreen WebView for the Dreaming Spanish website.
-- Persistent Dreaming Spanish login through WebView cookies/storage.
+- Follows the website's language: Spanish, or French when your account uses Dreaming French.
+- Persistent Dreaming Spanish login through WebView cookies/storage. Log in and Sign up are reachable with the remote, and the on-screen keyboard stays open in text fields.
 - Fresh HTML, and same-origin data requests that are always revalidated with the server, so unchanged data such as the video catalogue is not downloaded again. Static assets use the normal HTTP cache. Login and settings remain stored.
 - Persisted website video queries are cleared before startup so the library loads fresh data instead of showing an old list first. Other stored data, including pending watch updates, is preserved.
 - Desktop viewport on TV to avoid the mobile layout.
 - Remote-friendly selection navigation for video cards, toolbar filters, menus, and watch-page controls.
 - Optional mouse-pointer navigation mode.
 - Watch-page cleanup that focuses on the video and description.
-- Support for both Dreaming Spanish/Shaka videos and embedded YouTube videos.
+- Support for both Dreaming Spanish/Shaka videos and embedded YouTube videos. When a video has its own hosted source, the app uses it instead of the YouTube embed, which stalls or restarts in the Android TV WebView.
+- A quality menu that lists only the qualities the playing source offers.
 - TV fullscreen mode for video playback.
 - Website autoplay toggle.
 - Auto fullscreen toggle.
 - Page refresh and session reset from the in-app settings menu.
+- Light or dark theme from the website's own setting, or the system theme by default.
 
 ## Remote Control
 
@@ -139,9 +146,9 @@ behavior regression tests, builds the debug APK, and runs Android Lint.
 
 Pushing a version tag (`vX.Y.Z`) runs `.github/workflows/release.yml`, which
 runs the tests and Android Lint, builds the debug APK, and publishes a GitHub
-Release with that APK attached. Before tagging, update the app version and add
-a matching section to [`CHANGELOG.md`](CHANGELOG.md); the workflow uses that
-section as the release notes:
+Release with that APK attached. Changes are collected under `## Unreleased` in
+[`CHANGELOG.md`](CHANGELOG.md). Before tagging, update the app version and rename
+that section to the version; the workflow uses it as the release notes:
 
 ```sh
 git tag v1.0.0
@@ -154,7 +161,10 @@ git push origin v1.0.0
 
 - `TvWebScripts.java`: loads and caches the injected JS, and builds the small calls into it.
 - `SettingsOverlay.java`: the in-app settings menu UI and its options.
-- `DesktopHtmlInterceptor.java`: rewrites the initial HTML response to force the desktop viewport.
+- `DesktopHtmlInterceptor.java`: loads the website's HTML for the main frame with the desktop user agent and serves the app's startup scripts.
+- `WebsiteHtmlPatch.java`: patches that HTML (desktop viewport, startup scripts, entry module preload). The website's Content Security Policy blocks inline scripts, so the startup scripts are served as files under `/_dreamingspanish_tv/` on the website's own origin, also through the website's service worker.
+- `WebsiteLanguage.java`: the website language library the start page follows.
+- `DesktopUserAgent.java`: a desktop Linux user agent with the Chrome version of the installed WebView.
 - `AutoFullscreenRequest.java`: scopes automatic fullscreen retries to the selected video and invalidates cancelled requests.
 - `CursorView.java`: the on-screen pointer used in mouse mode.
 
@@ -164,8 +174,12 @@ The CSS and JavaScript injected into Dreaming Spanish pages after load — to ad
 - `ds-tv-playback-state.js`: tracks playback per page and player so only a video that has played can trigger automatic fullscreen exit.
 - `ds-tv-focus.js`: focus styling and initial tab order.
 - `ds-tv-autoplay.js`: the website autoplay toggle.
-- `ds-tv-network.js`: keeps website data fresh while allowing static asset caching.
+- `ds-tv-network.js`: revalidates website data while allowing static asset caching, prefers hosted video sources over YouTube embeds, and records the qualities of the playing source.
 
 Navigation reuses layout measurements only within a single remote-key action. Player controls update in batches when relevant elements change. Autoplay reuses the active switch, and automatic fullscreen checks player readiness instead of waiting a fixed startup delay.
 
-Run all behavior regression tests with `node --test tools/*.test.mjs` using Node.js 22 and a JDK on `PATH` or configured through `JAVA_HOME`. The suite covers playback state, player controls, and fullscreen request cancellation. Run Android Lint with `./gradlew lintDebug`.
+Run all behavior regression tests with `node --test tools/*.test.mjs` using Node.js 22 and a JDK on `PATH` or configured through `JAVA_HOME`. The suite covers playback state, player controls, navigation (including login), the network policy, the HTML patch and startup scripts, the user agent, the website language, and fullscreen request cancellation. Run Android Lint with `./gradlew lintDebug`.
+
+## Contributing
+
+Issues and pull requests are welcome. Please describe the device you tested on, run `node --test tools/*.test.mjs` and `./gradlew assembleDebug lintDebug`, and add a regression test for behavior changes where possible.

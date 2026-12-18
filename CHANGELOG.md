@@ -4,10 +4,13 @@
 
 ### Added
 
+- Follow the website's language: the app starts in the library the website last showed, so Dreaming French works too (#2).
 - Reach the website's Log in and Sign up buttons with the remote, select text fields in popups, and keep the on-screen keyboard open in the login form (@maxmuji in #1).
 
 ### Improved
 
+- Hide the website's current top bar in TV fullscreen.
+- Update the README for current features, installation from releases and the development notes.
 - Keep the website's Content Security Policy unchanged: the app's startup scripts are now served as same-origin files instead of inline scripts (approach by @TomNaber in #4).
 
 ## v1.0.8
