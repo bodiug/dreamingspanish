@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Releases are now signed with one fixed key and published as `dreaming-spanish-tv-<version>.apk`, so later versions install over this one and keep your login and settings. Coming from v1.0.9 or earlier, uninstall the app once before installing this version.
+
 ### Added
 
 - Adjust the Duration and Difficulty range filters with the remote: Up and Down choose a handle, Left and Right move it (based on @TomNaber's fork).

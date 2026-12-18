@@ -36,8 +36,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK and run Android Lint
-        run: ./gradlew assembleDebug lintDebug
+      - name: Build signed release APK and run Android Lint
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "Missing release signing secrets" >&2
+            exit 1
+          fi
+          export RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RELEASE_KEYSTORE_FILE"
+          ./gradlew assembleRelease lintRelease
+          rm -f "$RELEASE_KEYSTORE_FILE"
+          apk="dreaming-spanish-tv-$GITHUB_REF_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk" | grep 'SHA-256'
+          echo "APK=$apk" >> "$GITHUB_ENV"
 
       - name: Generate release notes
         run: |
@@ -56,4 +72,4 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           body_path: release-notes.md
-          files: app/build/outputs/apk/debug/app-debug.apk
+          files: ${{ env.APK }}

@@ -13,4 +13,26 @@ android {
         versionCode 10
         versionName "1.0.9"
     }
+
+    // Releases are signed with one fixed key so new versions install over older ones. The
+    // release workflow provides it from repository secrets; local builds stay debug-signed.
+    signingConfigs {
+        release {
+            def keystore = System.getenv("RELEASE_KEYSTORE_FILE")
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (System.getenv("RELEASE_KEYSTORE_FILE")) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
 }

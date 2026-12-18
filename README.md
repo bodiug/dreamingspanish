@@ -15,7 +15,7 @@ https://app.dreaming.com/spanish/browse?sort=easy&hide-watched=true
 
 Dreaming French works too: the website decides the language from your subscription and its own language menu, and the app follows it.
 
-To install, download `app-debug.apk` from the [latest release](https://github.com/bodiug/dreamingspanish/releases/latest) and sideload it on your Android TV device (see [Install On Android TV](#install-on-android-tv)).
+To install, download `dreaming-spanish-tv-<version>.apk` from the [latest release](https://github.com/bodiug/dreamingspanish/releases/latest) and sideload it on your Android TV device (see [Install On Android TV](#install-on-android-tv)). Releases from v1.0.10 on are signed with one fixed key, so later versions install over it and keep your login. Coming from v1.0.9 or earlier, uninstall the app once first.
 
 The app is built for TV remote navigation. It forces a desktop-style viewport, keeps the left menu visible, makes video cards easier to select, hides distracting watch-page sections, and adds TV-friendly controls for fullscreen playback, pause/play, quality selection, refresh, autoplay settings, and session reset.
 
@@ -131,17 +131,9 @@ Generated Gradle files, APKs, local SDK paths, and build outputs are ignored by 
 
 ## Release Builds
 
-Only debug signing is configured at the moment. For a release APK or Android App Bundle, add a release signing config in `app/build.gradle`, keep signing secrets out of Git, and then run the relevant Gradle task:
+Published releases are signed with one fixed release key, so a new version installs over the previous one. The key never goes into Git: the release workflow decodes it from the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_KEYSTORE_PASSWORD` and `RELEASE_KEY_ALIAS`, and `app/build.gradle` reads it from the `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD` and `RELEASE_KEY_ALIAS` environment variables. Without them, `./gradlew assembleRelease` builds an unsigned APK. Keep a backup of the keystore and its password: without them, updates can no longer be installed over existing installations.
 
-```sh
-./gradlew assembleRelease
-```
-
-or:
-
-```sh
-./gradlew bundleRelease
-```
+Release builds are not debuggable, so WebView remote debugging needs a debug build.
 
 ## Continuous Integration and Releases
 
@@ -149,8 +141,8 @@ Every push and pull request runs `.github/workflows/ci.yml`, which runs the
 behavior regression tests, builds the debug APK, and runs Android Lint.
 
 Pushing a version tag (`vX.Y.Z`) runs `.github/workflows/release.yml`, which
-runs the tests and Android Lint, builds the debug APK, and publishes a GitHub
-Release with that APK attached. Changes are collected under `## Unreleased` in
+runs the tests and Android Lint, builds the signed release APK, and publishes a
+GitHub Release with it attached as `dreaming-spanish-tv-vX.Y.Z.apk`. Changes are collected under `## Unreleased` in
 [`CHANGELOG.md`](CHANGELOG.md). Before tagging, update the app version and rename
 that section to the version; the workflow uses it as the release notes:
 
