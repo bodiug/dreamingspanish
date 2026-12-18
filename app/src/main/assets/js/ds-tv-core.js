@@ -390,7 +390,9 @@
       window.__dsTvPointerX = r.left + r.width / 2;
       window.__dsTvPointerY = r.top + r.height / 2;
     } else {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+      // Popovers such as the Duration filter listen for Escape inside themselves, not on the document.
+      const target = popup.contains(document.activeElement) ? document.activeElement : popup;
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
     }
     return true;
   };
@@ -523,6 +525,18 @@
       document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected'));
       window.__dsTvSelected = active;
       return '';
+    }
+    // Range filters such as Duration and Difficulty use sliders with two handles: Up and Down
+    // choose a handle through the popup order, Left and Right move the selected one.
+    // Based on the filter sliders in TomNaber's fork.
+    const slider = window.__dsTvSelected;
+    if ((direction === 'left' || direction === 'right') && slider && document.contains(slider) && slider.getAttribute && slider.getAttribute('role') === 'slider') {
+      const key = direction === 'left' ? 'ArrowLeft' : 'ArrowRight';
+      slider.focus && slider.focus({ preventScroll: true });
+      slider.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, keyCode: direction === 'left' ? 37 : 39, bubbles: true, cancelable: true }));
+      slider.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, keyCode: direction === 'left' ? 37 : 39, bubbles: true, cancelable: true }));
+      const r = slider.getBoundingClientRect();
+      return Math.round(r.left + r.width / 2) + ',' + Math.round(r.top + r.height / 2) + ',' + innerWidth + ',' + innerHeight;
     }
     const selStyleId = 'ds-tv-selection-style';
     if (!document.getElementById(selStyleId)) { const ss = document.createElement('style'); ss.id = selStyleId; ss.textContent = '.__ds-tv-selected{outline:5px solid #00d084!important;outline-offset:5px!important;box-shadow:0 0 0 9px rgba(0,208,132,.28)!important;border-radius:10px!important;}'; document.head.appendChild(ss); }

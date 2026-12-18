@@ -96,3 +96,24 @@ test('pages without video cards navigate their controls and the sidebar', () => 
   assert.equal(go('up'), 'Watch', 'the sidebar keeps its own up and down');
   assert.equal(go('right'), 'Previous series', 'right from the sidebar enters the page');
 });
+
+test('Left and Right adjust a selected range slider instead of moving the selection', () => {
+  const core = readFileSync(new URL('../app/src/main/assets/js/ds-tv-core.js', import.meta.url), 'utf8');
+  const keys = [];
+  const slider = {
+    getAttribute: (name) => name === 'role' ? 'slider' : null,
+    focus() {},
+    dispatchEvent: (event) => keys.push(event.type + ':' + event.key),
+    getBoundingClientRect: () => ({ left: 1110, top: 300, width: 32, height: 32 }),
+  };
+  const context = vm.createContext({
+    window: { __dsTvSelected: slider }, innerWidth: 1280, innerHeight: 720,
+    KeyboardEvent: class { constructor(type, init) { this.type = type; this.key = init.key; } },
+    document: { contains: (el) => el === slider },
+  });
+  vm.runInContext(core.slice(core.indexOf('  window.__dsTvSpatialNavigate ='), core.indexOf("    const selStyleId = 'ds-tv-selection-style';")) + '}', context);
+  assert.equal(context.window.__dsTvSpatialNavigate('left'), '1126,316,1280,720');
+  context.window.__dsTvSpatialNavigate('right');
+  assert.deepEqual(keys, ['keydown:ArrowLeft', 'keyup:ArrowLeft', 'keydown:ArrowRight', 'keyup:ArrowRight']);
+  assert.equal(context.window.__dsTvSelected, slider, 'the slider stays selected');
+});

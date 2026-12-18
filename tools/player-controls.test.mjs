@@ -313,3 +313,29 @@ test('the next-video countdown selects Cancel, and Back cancels it', () => {
   context.mutate();
   assert.equal(context.window.__dsTvSelected, null, 'only watch pages are observed');
 });
+
+test('Back closes a popover without a toggle by sending Escape to the popover itself', () => {
+  const events = [];
+  const popover = {
+    classList: { contains: () => false },
+    closest: () => null,
+    contains: () => false,
+    dispatchEvent: (event) => events.push(['popover', event.type, event.key]),
+    getBoundingClientRect: () => ({ left: 700, top: 200, right: 1200, bottom: 400, width: 500, height: 200 }),
+  };
+  const context = vm.createContext({
+    innerWidth: 1280, innerHeight: 720,
+    window: { __dsTvNextVideoObserver: true },
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+    KeyboardEvent: class { constructor(type, init) { this.type = type; this.key = init.key; } },
+    document: {
+      activeElement: null,
+      querySelector: () => null,
+      querySelectorAll: (selector) => selector.includes('[role="dialog"]') ? [popover] : [],
+      dispatchEvent: (event) => events.push(['document', event.type, event.key]),
+    },
+  });
+  vm.runInContext(section('  // When a video ends, the website counts down', "  // YouTube's iframe reports its position"), context);
+  assert.equal(context.window.__dsTvCloseOpenPopup(), true);
+  assert.deepEqual(events, [['popover', 'keydown', 'Escape']]);
+});
