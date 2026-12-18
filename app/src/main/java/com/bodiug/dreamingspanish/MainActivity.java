@@ -32,8 +32,6 @@ import org.json.JSONException;
 import org.json.JSONTokener;
 
 public class MainActivity extends Activity {
-    private static final String START_URL =
-            "https://app.dreaming.com/spanish/browse?sort=easy&hide-watched=true";
     private static final int SCROLL_STEP_DP = 170;
     private static final int MOUSE_STEP_DP = 34;
     private static final long CURSOR_IDLE_TIMEOUT_MS = 3000;
@@ -41,6 +39,7 @@ public class MainActivity extends Activity {
     private static final String PREFS_NAME = "dreaming_spanish_tv";
     private static final String PREF_WEBSITE_AUTOPLAY = "website_autoplay";
     private static final String PREF_AUTO_FULLSCREEN = "auto_fullscreen";
+    private static final String PREF_LANGUAGE = "language";
 
     private WebView webView;
     private FrameLayout root;
@@ -53,6 +52,7 @@ public class MainActivity extends Activity {
     private boolean mouseMode;
     private boolean autoplayEnabled = true;
     private boolean autoFullscreenEnabled = true;
+    private WebsiteLanguage language = WebsiteLanguage.SPANISH;
     private volatile String desktopUserAgent;
     private boolean backLongPressTriggered;
     private boolean tvFullscreenMode;
@@ -131,6 +131,7 @@ public class MainActivity extends Activity {
         preferences = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         autoplayEnabled = preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true);
         autoFullscreenEnabled = preferences.getBoolean(PREF_AUTO_FULLSCREEN, true);
+        language = WebsiteLanguage.fromPath(preferences.getString(PREF_LANGUAGE, null));
 
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
@@ -166,7 +167,7 @@ public class MainActivity extends Activity {
         }
 
         if (savedInstanceState == null) {
-            webView.loadUrl(START_URL);
+            webView.loadUrl(language.startUrl());
         } else {
             webView.restoreState(savedInstanceState);
         }
@@ -213,14 +214,23 @@ public class MainActivity extends Activity {
             exitFullScreenVideo();
         } else if (webView != null && !isStartPage(webView.getUrl())) {
             pageGeneration++;
-            webView.loadUrl(START_URL);
+            webView.loadUrl(language.startUrl());
         } else {
             finish();
         }
     }
 
+    // The website shows the language of the account's subscription and switches it from its own
+    // menu, so the start page follows the language library the website last showed.
+    private void followWebsiteLanguage(String url) {
+        WebsiteLanguage shown = WebsiteLanguage.fromUrl(url);
+        if (shown == null || shown == language) return;
+        language = shown;
+        preferences.edit().putString(PREF_LANGUAGE, shown.path).apply();
+    }
+
     private boolean isStartPage(String url) {
-        return url != null && START_URL.equals(
+        return url != null && language.startUrl().equals(
                 Uri.parse(url).buildUpon().fragment(null).build().toString());
     }
 
@@ -379,7 +389,7 @@ public class MainActivity extends Activity {
         cookieManager.removeAllCookies(value -> {
             if (destroyed) return;
             cookieManager.flush();
-            webView.loadUrl(START_URL);
+            webView.loadUrl(language.startUrl());
         });
     }
 
@@ -467,6 +477,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                followWebsiteLanguage(url);
                 if (url != null && !url.equals(currentPage)) pageChanged(url);
             }
 
