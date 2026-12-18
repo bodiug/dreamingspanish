@@ -24,6 +24,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebBackForwardList;
 import android.webkit.WebStorage;
 import android.webkit.ValueCallback;
 import android.widget.FrameLayout;
@@ -214,6 +215,10 @@ public class MainActivity extends Activity {
         cancelAutoFullscreen();
         if (fullScreenView != null) {
             exitFullScreenVideo();
+        } else if (webView != null && canReturnToBrowse()) {
+            // The website pushes its routes from the app's synthetic clicks, which WebView.goBack()
+            // can skip, so go back through the page's own history.
+            webView.evaluateJavascript(tvWebScripts.returnToBrowseCall(), null);
         } else if (webView != null && !isStartPage(webView.getUrl())) {
             pageGeneration++;
             webView.loadUrl(startUrl());
@@ -229,6 +234,13 @@ public class MainActivity extends Activity {
         if (shown == null || shown == language) return;
         language = shown;
         preferences.edit().putString(PREF_LANGUAGE, shown.path).apply();
+    }
+
+    private boolean canReturnToBrowse() {
+        WebBackForwardList history = webView.copyBackForwardList();
+        int index = history.getCurrentIndex();
+        return index > 0 && BrowsePage.canReturn(webView.getUrl(),
+                history.getItemAtIndex(index - 1).getUrl(), startUrl(), language);
     }
 
     private String startUrl() {

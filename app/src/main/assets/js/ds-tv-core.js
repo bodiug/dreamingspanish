@@ -485,6 +485,35 @@
     return true;
   };
 
+  // After Back from a video to the Browse page it was opened from, select that video's card.
+  window.__dsTvSelectCardFor = function (videoId) {
+    if (!videoId || !location.pathname.includes('/browse')) return false;
+    const card = window.__dsTvBrowseCards.all().find((el) => {
+      const link = window.__dsTvBrowseCards.link(el);
+      try { return link && new URL(link.href, location.href).searchParams.get('id') === videoId; } catch (e) { return false; }
+    });
+    if (!card) return false;
+    document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected'));
+    window.__dsTvSelected = card;
+    card.classList.add('__ds-tv-selected');
+    card.scrollIntoView && card.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    const r = card.getBoundingClientRect();
+    window.__dsTvPointerX = window.__dsTvPreferredX = r.left + r.width / 2;
+    window.__dsTvPointerY = window.__dsTvPreferredY = r.top + r.height / 2;
+    return true;
+  };
+
+  window.__dsTvReturnToBrowse = function () {
+    const videoId = new URLSearchParams(location.search).get('id');
+    window.__dsTvSelected && window.__dsTvSelected.classList.remove('__ds-tv-selected');
+    window.__dsTvSelected = null;
+    history.back();
+    let tries = 0;
+    const select = () => { if (!window.__dsTvSelectCardFor(videoId) && ++tries < 40) setTimeout(select, 100); };
+    setTimeout(select, 100);
+    return true;
+  };
+
   window.__dsTvSpatialNavigate = function (direction) {
     const interactive = 'a[href],button,[role="button"],[onclick],input:not([type="hidden"]),textarea,select,video,[tabindex]:not([tabindex="-1"])';
     // After a click, MainActivity asks for the nearest popup item. If that click focused a text
@@ -569,7 +598,8 @@
     const toolbarCenters = toolbarItems.map((el) => ({ el, c: center(el), r: rect(el) }));
     const popupCenters = popupItems.map((el) => ({ el, c: center(el), r: rect(el) }));
     const selectNearest = (pool, x, y) => pool.map((item) => ({ item, score: Math.abs(item.c.x - x) * 2 + Math.abs(item.c.y - y) })).sort((a, b) => a.score - b.score)[0]?.item?.el;
-    if (direction === 'first') { next = videoItems[0] || watchItems[0] || items[0]; }
+    // A page load after Back through history keeps the card that was selected on return.
+    if (direction === 'first') { next = currentIsVideo && isVisible(current) ? current : (videoItems[0] || watchItems[0] || items[0]); }
     else if (direction === 'nearest' && window.__dsTvPendingElement && document.contains(window.__dsTvPendingElement) && isVisible(window.__dsTvPendingElement)) { next = window.__dsTvPendingElement; window.__dsTvPendingElement = null; }
     else if (popupItems.length) {
       const popupToggle = popupRoot.closest('.embed-responsive')?.querySelector('[data-ds-tv-player-action="quality"]') || popupRoot.closest('.dropdown,.ds-form-dropdown')?.querySelector('button,.dropdown-toggle,[role="button"]');

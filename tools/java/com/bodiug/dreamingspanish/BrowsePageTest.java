@@ -24,6 +24,24 @@ public final class BrowsePageTest {
         expect(null, "https://app.dreaming.com/french/browse?sort=easy");
         expect(null, "https://other.invalid/spanish/browse?sort=easy");
         expect(null, null);
+        String start = SPANISH + "?sort=easy&hide-watched=true";
+        String site = "https://app.dreaming.com/spanish/";
+        require(BrowsePage.canReturn(site + "watch?id=1", SPANISH + "?sort=new&search=gato#top", start, WebsiteLanguage.SPANISH),
+                "A video returns to the Browse view it was opened from, including search results");
+        require(BrowsePage.canReturn(site + "watch?id=1", SPANISH, start, WebsiteLanguage.SPANISH), "Browse without filters");
+        for (String section : new String[] {"library", "series", "progress"}) {
+            require(BrowsePage.canReturn(site + section + "?tab=1", start + "#top", start, WebsiteLanguage.SPANISH),
+                    section + " returns to the start page");
+            require(!BrowsePage.canReturn(site + section, SPANISH + "?sort=new", start, WebsiteLanguage.SPANISH),
+                    section + " does not return to another Browse view");
+        }
+        require(!BrowsePage.canReturn(site + "watch?id=1", site + "watch?id=0", start, WebsiteLanguage.SPANISH),
+                "A video opened from another video loads the start page");
+        require(!BrowsePage.canReturn(site + "watch?id=1", SPANISH + "/other", start, WebsiteLanguage.SPANISH), "Only Browse");
+        require(!BrowsePage.canReturn("https://app.dreaming.com/french/watch?id=1", SPANISH, start, WebsiteLanguage.SPANISH),
+                "Other languages load the start page");
+        require(!BrowsePage.canReturn(site + "profile", start, start, WebsiteLanguage.SPANISH), "Other pages load the start page");
+        require(!BrowsePage.canReturn(null, start, start, WebsiteLanguage.SPANISH), "No current page");
         System.out.println("Browse page checks passed");
     }
 

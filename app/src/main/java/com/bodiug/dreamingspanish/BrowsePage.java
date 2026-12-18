@@ -26,6 +26,23 @@ final class BrowsePage {
         return query.isEmpty() ? base(language) : base(language) + "?" + query;
     }
 
+    // Whether Back from the current page can return through the website's own history, which
+    // keeps the loaded Browse page and its scroll position instead of loading the start page again.
+    // A video returns to any Browse view of its language; other sections only to the start page.
+    static boolean canReturn(String current, String previous, String startUrl, WebsiteLanguage language) {
+        if (current == null || previous == null) return false;
+        String route = current.split("[?#]", 2)[0];
+        String destination = previous.split("#", 2)[0];
+        String site = "https://app.dreaming.com/" + language.path + "/";
+        if (route.equals(site + "watch")) {
+            return destination.equals(base(language)) || destination.startsWith(base(language) + "?");
+        }
+        if (route.equals(site + "library") || route.equals(site + "series") || route.equals(site + "progress")) {
+            return destination.equals(startUrl);
+        }
+        return false;
+    }
+
     // The filters of a Browse page URL in the given language, keeping their order and encoding,
     // or null when the URL is not that Browse page or only carries search text.
     static String queryFromUrl(String url, WebsiteLanguage language) {
