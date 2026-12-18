@@ -228,12 +228,12 @@ test('Back closes the website settings menu with its own button, not the app qua
   };
   const context = vm.createContext({
     innerWidth: 1280, innerHeight: 720,
-    window: {},
     getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
-    document: { querySelectorAll: (selector) => selector.includes('.ds-video-settings-menu') ? [menu] : [] },
+    document: { querySelector: () => null, querySelectorAll: (selector) => selector.includes('.ds-video-settings-menu') ? [menu] : [] },
+    window: { __dsTvNextVideoObserver: true },
     KeyboardEvent: class {},
   });
-  vm.runInContext(section('  window.__dsTvCloseOpenPopup =', "  // YouTube's iframe reports its position"), context);
+  vm.runInContext(section('  // When a video ends, the website counts down', "  // YouTube's iframe reports its position"), context);
   assert.equal(context.window.__dsTvCloseOpenPopup(), true);
   assert.deepEqual(clicks, ['site-settings']);
   assert.equal(context.window.__dsTvSelected, siteSettings);
@@ -266,4 +266,44 @@ test('the app quality menu lists only qualities the playing source offers', () =
   context.location.search = '?id=unknown';
   context.window.__dsTvFilterQualityOptions(menu, shaka);
   assert.deepEqual(hidden(), [], 'unknown sources keep every option');
+});
+
+test('the next-video countdown selects Cancel, and Back cancels it', () => {
+  const clicks = [];
+  const classes = new Set(['__ds-tv-selected']);
+  const cancel = {
+    disabled: false,
+    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+    focus() {},
+    click: () => clicks.push('cancel'),
+    getBoundingClientRect: () => ({ left: 600, top: 400, width: 120, height: 48 }),
+  };
+  let countdown = true;
+  const context = vm.createContext({
+    innerWidth: 1280, innerHeight: 720,
+    location: { pathname: '/spanish/watch' },
+    requestAnimationFrame: (callback) => callback(),
+    MutationObserver: class { constructor(callback) { context.mutate = callback; } observe() {} },
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+    KeyboardEvent: class {},
+    document: {
+      body: {},
+      querySelector: (selector) => countdown && selector.includes('.ds-video-overlay__playing-next [data-overlay-action]') ? cancel : null,
+      querySelectorAll: () => [],
+    },
+    window: { __dsTvVisible: () => true },
+  });
+  vm.runInContext(section('  // When a video ends, the website counts down', "  // YouTube's iframe reports its position"), context);
+  context.mutate();
+  assert.equal(context.window.__dsTvSelected, cancel, 'Cancel is selected as soon as the countdown appears');
+  assert.deepEqual([context.window.__dsTvPointerX, context.window.__dsTvPointerY], [660, 424]);
+  assert.equal(context.window.__dsTvCloseOpenPopup(), true, 'Back is handled by cancelling');
+  assert.deepEqual(clicks, ['cancel']);
+  countdown = false;
+  assert.equal(context.window.__dsTvSelectNextVideoCancel(), false, 'nothing to select without a countdown');
+  context.location.pathname = '/spanish/browse';
+  countdown = true;
+  context.window.__dsTvSelected = null;
+  context.mutate();
+  assert.equal(context.window.__dsTvSelected, null, 'only watch pages are observed');
 });

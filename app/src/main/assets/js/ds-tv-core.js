@@ -317,7 +317,44 @@
     return [...document.querySelectorAll('.dropdown-menu.show,.ds-form-dropdown__menu.show,[role="listbox"],[role="menu"],[role="dialog"],.ds-select-menu,.ds-popover,[class*="popover"],.ds-video-settings-menu,.ds-tv-player-quality-menu.show')].some((el) => visible(el) && !el.closest('.ds-sidebar-area') && !el.classList.contains('ds-browse-menu'));
   };
 
+  // When a video ends, the website counts down to the next video with a Cancel button. Select
+  // it as soon as it appears so OK cancels, and let Back cancel instead of leaving the page.
+  // Based on the remote autoplay cancellation in TomNaber's fork.
+  const nextVideoCancel = () => {
+    const button = document.querySelector('.ds-watch-page .ds-video-overlay__playing-next [data-overlay-action]');
+    return button && !button.disabled && window.__dsTvVisible(button) ? button : null;
+  };
+  window.__dsTvSelectNextVideoCancel = function () {
+    const button = nextVideoCancel();
+    if (!button || window.__dsTvSelected === button) return false;
+    document.querySelectorAll('.__ds-tv-selected').forEach((el) => el.classList.remove('__ds-tv-selected'));
+    window.__dsTvSelected = button;
+    button.classList.add('__ds-tv-selected');
+    button.focus && button.focus({ preventScroll: true });
+    const r = button.getBoundingClientRect();
+    window.__dsTvPointerX = r.left + r.width / 2;
+    window.__dsTvPointerY = r.top + r.height / 2;
+    return true;
+  };
+  const cancelNextVideo = () => {
+    const button = nextVideoCancel();
+    if (!button) return false;
+    button.classList.remove('__ds-tv-selected');
+    button.click();
+    return true;
+  };
+  if (!window.__dsTvNextVideoObserver) {
+    let queued = false;
+    window.__dsTvNextVideoObserver = new MutationObserver(() => {
+      if (queued || !location.pathname.includes('/watch')) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; window.__dsTvSelectNextVideoCancel(); });
+    });
+    window.__dsTvNextVideoObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
   window.__dsTvCloseOpenPopup = function () {
+    if (cancelNextVideo()) return true;
     const visible = (el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 30 && r.height > 30 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && s.display !== 'none' && s.visibility !== 'hidden' && s.opacity !== '0'; };
     const popup = [...document.querySelectorAll('.dropdown-menu.show,.ds-form-dropdown__menu.show,[role="listbox"],[role="menu"],[role="dialog"],.ds-select-menu,.ds-popover,[class*="popover"],.ds-video-settings-menu,.ds-tv-player-quality-menu.show')].find((el) => visible(el) && !el.closest('.ds-sidebar-area') && !el.classList.contains('ds-browse-menu'));
     if (!popup) return false;
