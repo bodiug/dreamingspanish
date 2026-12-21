@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Keep YouTube embeds and the other network adjustments out even when a page loads without the app's startup scripts, which let the next video start as a YouTube embed that stalled and restarted from the beginning. Page requests made by the website's service worker are now patched too, and a failed page download is retried and logged.
+
 ## v1.0.10
 
 ### Changed
