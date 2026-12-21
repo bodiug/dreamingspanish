@@ -33,6 +33,16 @@ public final class WebsiteHtmlPatchTest {
 
         String unknown = "<html><head><script src=\"/other.js\"></script></head></html>";
         require(!WebsiteHtmlPatch.patch(unknown, false).contains("modulepreload"), "No preload without an entry module");
+        String html5 = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+        require(WebsiteHtmlPatch.isPageRequest("/spanish/browse", null, true), "The main frame is a page");
+        require(WebsiteHtmlPatch.isPageRequest("/spanish/watch", html5, false), "A page fetched by the service worker");
+        require(WebsiteHtmlPatch.isPageRequest("/index.html", html5, false), "The offline page fallback");
+        require(!WebsiteHtmlPatch.isPageRequest("/spanish/browse", "*/*", false), "Script and data requests are not pages");
+        require(!WebsiteHtmlPatch.isPageRequest("/assets/index-D_kQSz7i.js", html5, false), "Assets are not pages");
+        require(!WebsiteHtmlPatch.isPageRequest("/api/video", html5, false), "API requests are not pages");
+        require(!WebsiteHtmlPatch.isPageRequest("/videos/prod/es.json", html5, false), "The catalogue is not a page");
+        require(!WebsiteHtmlPatch.isPageRequest("/manifest.json", html5, false), "Files are not pages");
+        require(!WebsiteHtmlPatch.isPageRequest("/_dreamingspanish_tv/setup-autoplay-on.js", html5, false), "App scripts are not pages");
         System.out.println("Website HTML patch checks passed");
     }
 

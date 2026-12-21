@@ -471,7 +471,8 @@ public class MainActivity extends Activity {
         if (path != null && path.startsWith(WebsiteHtmlPatch.SCRIPT_PREFIX)) {
             return DesktopHtmlInterceptor.loadStartupScript(path, tvWebScripts.networkPolicyScript());
         }
-        if (request.isForMainFrame()) {
+        String accept = request.getRequestHeaders() == null ? null : request.getRequestHeaders().get("Accept");
+        if (WebsiteHtmlPatch.isPageRequest(path, accept, request.isForMainFrame())) {
             return DesktopHtmlInterceptor.loadDesktopHtml(url.toString(), desktopUserAgent,
                     preferences.getBoolean(PREF_WEBSITE_AUTOPLAY, true));
         }
@@ -583,7 +584,9 @@ public class MainActivity extends Activity {
     }
 
     private void injectTvLayoutSupport(Runnable afterInjected) {
-        evaluatePageScript(tvWebScripts.coreScript(), value -> {
+        // The network policy normally runs from the patched HTML before the website. If the page
+        // was loaded without the app's patch, install it now so later requests are still covered.
+        evaluatePageScript(tvWebScripts.networkPolicyScript() + "\n" + tvWebScripts.coreScript(), value -> {
             if (afterInjected != null) {
                 afterInjected.run();
             }

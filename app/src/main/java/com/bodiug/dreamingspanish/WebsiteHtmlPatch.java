@@ -39,6 +39,20 @@ final class WebsiteHtmlPatch {
         return html.replaceFirst("<head>", "<head>" + viewport);
     }
 
+    // Whether a request loads a website page that needs the app's patch: the main frame, or the
+    // same navigation when the website's service worker fetches it, which only shows as an HTML
+    // request for a page path.
+    static boolean isPageRequest(String path, String accept, boolean mainFrame) {
+        if (mainFrame) return true;
+        if (path == null || accept == null || !accept.contains("text/html")) return false;
+        if (path.startsWith("/assets/") || path.startsWith("/api/") || path.startsWith("/videos/")
+                || path.startsWith("/favicon/") || path.startsWith(SCRIPT_PREFIX)) {
+            return false;
+        }
+        String last = path.substring(path.lastIndexOf('/') + 1);
+        return !last.contains(".") || last.endsWith(".html");
+    }
+
     // Returns the startup script for a path under SCRIPT_PREFIX, or null for any other path.
     static String startupScript(String path, String networkPolicyScript) {
         if (SETUP_AUTOPLAY_ON.equals(path) || SETUP_AUTOPLAY_OFF.equals(path)) {

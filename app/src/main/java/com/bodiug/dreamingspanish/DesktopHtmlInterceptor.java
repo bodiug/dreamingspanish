@@ -1,5 +1,6 @@
 package com.bodiug.dreamingspanish;
 
+import android.util.Log;
 import android.webkit.CookieManager;
 import android.webkit.WebResourceResponse;
 
@@ -16,11 +17,26 @@ import java.util.List;
 import java.util.Map;
 
 final class DesktopHtmlInterceptor {
+    private static final String TAG = "DreamingSpanishTV";
 
     private DesktopHtmlInterceptor() {
     }
 
     static WebResourceResponse loadDesktopHtml(String url, String userAgent, boolean autoplayEnabled) {
+        // Without the patched HTML the page runs without the app's startup scripts, so retry once
+        // and log failures before falling back to the website's own page.
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                return fetchDesktopHtml(url, userAgent, autoplayEnabled);
+            } catch (IOException e) {
+                Log.w(TAG, "Loading the page HTML failed (attempt " + attempt + "): " + e);
+            }
+        }
+        return null;
+    }
+
+    private static WebResourceResponse fetchDesktopHtml(String url, String userAgent, boolean autoplayEnabled)
+            throws IOException {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
@@ -54,8 +70,6 @@ final class DesktopHtmlInterceptor {
                     connection.getResponseMessage(),
                     responseHeaders(connection),
                     new ByteArrayInputStream(patchedHtml.getBytes(StandardCharsets.UTF_8)));
-        } catch (IOException ignored) {
-            return null;
         } finally {
             if (connection != null) {
                 connection.disconnect();
